@@ -1,0 +1,25 @@
+// Design tokens measured on vinted.lt (computed styles).
+// Colours are CSS custom properties so they can be themed at runtime; sizes used in maths stay SCSS variables.
+
+$breakpoint-phone: 900px;
+$header-row: 52px;
+$category-row: 44px;
+$container: 1240px;
+
+:root {
+	--color-accent: #007782;
+	--color-accent-dark: #005f68;
+	--color-text: #15191a;
+	--color-muted: #5a6566;
+	--color-bg: #ffffff;
+	--color-surface: #edf2f2;
+	--color-border: rgb(21 25 26 / 8%);
+	--color-error: #b3261e;
+	--radius: 6px;
+}
+
+@mixin phone {
+	@media (max-width: $breakpoint-phone) {
+		@content;
+	}
+}

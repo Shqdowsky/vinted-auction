@@ -1,0 +1,54 @@
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+
+	.button {
+		height: 40px;
+		font-size: 14px;
+	}
+
+	&__error {
+		margin: 0;
+		padding: 8px 12px;
+		color: var(--color-error);
+		font-size: 12px;
+		border: 1px solid var(--color-error);
+		border-radius: var(--radius);
+	}
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+
+	label {
+		color: var(--color-text);
+	}
+
+	input {
+		height: 40px;
+		padding: 0 12px;
+		border: 1px solid transparent;
+		border-radius: var(--radius);
+		background: var(--color-surface);
+		font: inherit;
+		font-size: 16px;
+		color: var(--color-text);
+
+		&:focus {
+			outline: 2px solid var(--color-accent);
+		}
+
+		&[aria-invalid='true'] {
+			border-color: var(--color-error);
+		}
+	}
+
+	&__error {
+		margin: 0;
+		color: var(--color-error);
+		font-size: 12px;
+	}
+}
