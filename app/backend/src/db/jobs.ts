@@ -4,9 +4,8 @@ export const END_QUEUE = 'auction-end';
 /**
  * BullMQ job id for ending an auction.
  *
- * OPEN CONTRACT QUESTION: api.md section 8 says `end-auction:{id}`, but BullMQ (v6) throws
- * "Custom Id cannot contain :" for that value. Using a dash until the Team Lead decides.
- * Every producer and consumer must go through this function so the answer is a one-line change.
+ * api.md 0.1.3 uses `end-auction-{id}` because BullMQ rejects `:` in custom ids.
+ * Every producer and consumer must go through this function.
  */
 export function endJobId(auctionId: number): string {
 	return `end-auction-${auctionId}`;
