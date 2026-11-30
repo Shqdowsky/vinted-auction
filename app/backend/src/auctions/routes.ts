@@ -32,6 +32,8 @@ const listQuerySchema = z
 		q: z
 			.string()
 			.max(100)
+			// Postgres rejects NUL (\u0000) in text parameters, which would surface as a 500.
+			.refine((s) => !s.includes('\u0000'), 'must not contain NUL characters')
 			.transform((s) => s.trim())
 			.optional(),
 		// Prices are compared with integer columns, so they must fit in int32.

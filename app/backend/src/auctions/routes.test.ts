@@ -32,6 +32,12 @@ describe('GET /auctions validation', () => {
 		['page=abc', 'page'],
 		['page=1&page=2', 'page'],
 		['minPrice=500&maxPrice=100', 'minPrice'],
+		['q=%00', 'q'],
+		['q=a%00b', 'q'],
+		['category=%00', 'category'],
+		['status=%00', 'status'],
+		['sort=%00', 'sort'],
+		['page=%00', 'page'],
 	])('rejects ?%s with 400 validation_error naming %s', async (qs, field) => {
 		const { app, repo } = setup();
 		const res = await request(app).get(`/auctions?${qs}`);

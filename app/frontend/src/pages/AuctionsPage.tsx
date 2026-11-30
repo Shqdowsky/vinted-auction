@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AuctionListQuery } from '@auction/shared';
 import { AuctionCard, AuctionCardSkeleton } from '../components/AuctionCard';
-import { AuctionFilters } from '../components/AuctionFilters';
+import { AuctionFilters, hasInvalidPriceRange } from '../components/AuctionFilters';
+import { CATEGORY_LABELS } from '../components/categoryLabels';
 import { Pagination } from '../components/Pagination';
 import { parseAuctionQuery, withFilters } from '../features/auctions/auctionFilters';
 import { useGetAuctionsQuery } from '../features/auctions/auctionsApi';
@@ -11,11 +12,24 @@ import { errorMessage } from '../lib/errorMessages';
 
 const SKELETON_COUNT = 8;
 
+/** An active filter that is not in the filter panel (category comes from the header, q from the search box), with a clear button. */
+function FilterChip({ label, clearLabel, onClear }: { label: string; clearLabel: string; onClear: () => void }) {
+	return (
+		<span className="chip">
+			{label}
+			<button type="button" className="chip__clear" aria-label={clearLabel} onClick={onClear}>
+				×
+			</button>
+		</span>
+	);
+}
+
 export function AuctionsPage() {
 	const [params, setParams] = useSearchParams();
 	const query = useMemo(() => parseAuctionQuery(params), [params]);
 	const [filtersOpen, setFiltersOpen] = useState(false);
-	const { data, error, isError, isLoading, isFetching, refetch } = useGetAuctionsQuery(query);
+	const priceRangeInvalid = hasInvalidPriceRange(query);
+	const { data, error, isError, isLoading, isFetching, refetch } = useGetAuctionsQuery(query, { skip: priceRangeInvalid });
 
 	const update = (patch: Partial<AuctionListQuery>) => setParams(withFilters(params, patch));
 	const changePage = (page: number) => {
@@ -24,7 +38,13 @@ export function AuctionsPage() {
 	};
 
 	let content;
-	if (isError) {
+	if (priceRangeInvalid) {
+		content = (
+			<div className="state">
+				<p>Fix the price range to see auctions</p>
+			</div>
+		);
+	} else if (isError) {
 		content = (
 			<div className="state" role="alert">
 				<p>{errorMessage(parseApiError(error))}</p>
@@ -67,18 +87,16 @@ export function AuctionsPage() {
 			<section id="auction-filters" className={filtersOpen ? 'filters filters--open' : 'filters'} aria-label="Filters">
 				<AuctionFilters query={query} onChange={update} />
 			</section>
-			{query.q && (
+			{(query.category || query.q) && (
 				<p className="chips">
-					<span className="chip">
-						Search: “{query.q}”
-						<button type="button" className="chip__clear" aria-label={`Clear search "${query.q}"`} onClick={() => update({ q: undefined })}>
-							×
-						</button>
-					</span>
+					{query.category && (
+						<FilterChip label={`Category: ${CATEGORY_LABELS[query.category]}`} clearLabel={`Clear category "${CATEGORY_LABELS[query.category]}"`} onClear={() => update({ category: undefined })} />
+					)}
+					{query.q && <FilterChip label={`Search: “${query.q}”`} clearLabel={`Clear search "${query.q}"`} onClear={() => update({ q: undefined })} />}
 				</p>
 			)}
 			{content}
-			{data && !isError && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onChange={changePage} />}
+			{data && !isError && !priceRangeInvalid && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onChange={changePage} />}
 		</main>
 	);
 }

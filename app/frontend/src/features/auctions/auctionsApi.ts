@@ -1,6 +1,7 @@
 import type { AuctionDetail, AuctionDetailResponse, AuctionListQuery, AuctionSummary, Bid, Paged } from '@auction/shared';
+import type { FetchBaseQueryMeta } from '@reduxjs/toolkit/query/react';
 import { api } from '../../lib/api';
-import { syncClock } from '../time/timeSlice';
+import { syncClock, syncClockApprox } from '../time/timeSlice';
 
 export interface AuctionBidsArg {
 	id: number;
@@ -21,6 +22,17 @@ export const auctionsApi = api.injectEndpoints({
 		getAuctions: build.query<Paged<AuctionSummary>, AuctionListQuery>({
 			query: (query) => ({ url: '/auctions', params: toParams(query) }),
 			providesTags: [{ type: 'AuctionList', id: 'LIST' }],
+			// The list has no serverTime, so card countdowns use the HTTP Date header. A browser only exposes it
+			// cross-origin when the server sends Access-Control-Expose-Headers: Date; without it the offset stays as it was.
+			async onQueryStarted(_query, { dispatch, queryFulfilled }) {
+				try {
+					const { meta } = await queryFulfilled;
+					const date = (meta as FetchBaseQueryMeta | undefined)?.response?.headers.get('Date');
+					if (date) dispatch(syncClockApprox(date));
+				} catch {
+					// failed request: the error reaches the caller
+				}
+			},
 		}),
 		getAuction: build.query<AuctionDetail, number>({
 			query: (id) => `/auctions/${id}`,

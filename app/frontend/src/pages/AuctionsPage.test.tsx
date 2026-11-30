@@ -106,13 +106,17 @@ describe('cards', () => {
 });
 
 describe('filters write to the URL and the API', () => {
-	it('category', async () => {
+	// CEO decision: categories are chosen only from the header row; the filter panel has no category select.
+	it('has no category control, but a category from a header link still filters and survives other filter changes', async () => {
 		serve();
-		const { router } = renderPage();
+		const { router } = renderPage('/auctions?category=men');
 		await screen.findByRole('link', { name: /Denim jacket/ });
-		await userEvent.selectOptions(screen.getByLabelText('Category'), 'men');
-		await waitFor(() => expect(lastRequest().searchParams.get('category')).toBe('men'));
-		expect(router.state.location.search).toBe('?category=men');
+		expect(screen.queryByLabelText('Category')).toBeNull();
+		expect(lastRequest().searchParams.get('category')).toBe('men');
+		await userEvent.selectOptions(screen.getByLabelText('Status'), 'ended');
+		await waitFor(() => expect(lastRequest().searchParams.get('status')).toBe('ended'));
+		expect(lastRequest().searchParams.get('category')).toBe('men');
+		expect(router.state.location.search).toBe('?category=men&status=ended');
 	});
 
 	it('status', async () => {
@@ -203,6 +207,35 @@ describe('filters write to the URL and the API', () => {
 		expect(router.state.location.search).toBe('?category=kids&status=unsold');
 	});
 
+	it('shows a category chip for an active category and clears only the category', async () => {
+		serve();
+		const { router } = renderPage('/auctions?category=electronics&q=lamp&status=ended');
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(screen.getByText('Category: Electronics')).toBeInTheDocument();
+		expect(lastRequest().searchParams.get('category')).toBe('electronics');
+		await userEvent.click(screen.getByRole('button', { name: 'Clear category "Electronics"' }));
+		await waitFor(() => expect(lastRequest().searchParams.has('category')).toBe(false));
+		expect(router.state.location.search).toBe('?status=ended&q=lamp');
+		expect(screen.queryByRole('button', { name: /Clear category/ })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Clear search "lamp"' })).toBeInTheDocument(); // the q chip is untouched
+	});
+
+	it('shows no category chip without a category, and none for an invalid one', async () => {
+		serve();
+		renderPage('/auctions?category=bogus');
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(screen.queryByText(/^Category:/)).toBeNull();
+	});
+
+	it('clearing the category resets the page', async () => {
+		serve([auction()], 60);
+		const { router } = renderPage('/auctions?category=kids&page=3');
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		await userEvent.click(screen.getByRole('button', { name: 'Clear category "Kids"' }));
+		await waitFor(() => expect(router.state.location.search).toBe(''));
+		expect(lastRequest().searchParams.has('page')).toBe(false);
+	});
+
 	it('shows the q chip from the header search and clears it', async () => {
 		serve();
 		const { router } = renderPage('/auctions?q=jacket&category=women');
@@ -229,7 +262,6 @@ describe('URL is the source of truth', () => {
 			q: 'hat',
 			page: '2',
 		});
-		expect(screen.getByLabelText('Category')).toHaveValue('kids');
 		expect(screen.getByLabelText('Status')).toHaveValue('ended');
 		expect(screen.getByLabelText('Sort by')).toHaveValue('price_desc');
 		expect(screen.getByLabelText('Min price (€)')).toHaveValue('5');
@@ -242,7 +274,6 @@ describe('URL is the source of truth', () => {
 		await screen.findByRole('link', { name: /Denim jacket/ });
 		expect(requests).toHaveLength(1);
 		expect(lastRequest().search).toBe('');
-		expect(screen.getByLabelText('Category')).toHaveValue('');
 		expect(screen.getByLabelText('Status')).toHaveValue('active');
 		expect(screen.getByLabelText('Sort by')).toHaveValue('newest');
 	});
@@ -251,15 +282,15 @@ describe('URL is the source of truth', () => {
 		serve();
 		const { router } = renderPage();
 		await screen.findByRole('link', { name: /Denim jacket/ });
-		await userEvent.selectOptions(screen.getByLabelText('Category'), 'men');
-		await waitFor(() => expect(screen.getByLabelText('Category')).toHaveValue('men'));
+		await userEvent.selectOptions(screen.getByLabelText('Status'), 'ended');
+		await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('ended'));
 		await router.navigate(-1);
-		await waitFor(() => expect(screen.getByLabelText('Category')).toHaveValue(''));
+		await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('active'));
 		expect(router.state.location.search).toBe('');
-		expect(requests.map((r) => r.searchParams.get('category'))).toEqual([null, 'men']); // going back is served from the RTK cache
+		expect(requests.map((r) => r.searchParams.get('status'))).toEqual([null, 'ended']); // going back is served from the RTK cache
 		await router.navigate(1);
-		await waitFor(() => expect(screen.getByLabelText('Category')).toHaveValue('men'));
-		expect(router.state.location.search).toBe('?category=men');
+		await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('ended'));
+		expect(router.state.location.search).toBe('?status=ended');
 	});
 });
 
@@ -318,6 +349,93 @@ describe('pagination', () => {
 		renderPage();
 		await screen.findByRole('link', { name: /Denim jacket/ });
 		expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+	});
+});
+
+describe('server clock on the list page (BUG-2)', () => {
+	afterEach(() => vi.useRealTimers());
+
+	// The list has no serverTime, so the offset comes from the HTTP Date header (1 s resolution, hence the whole-second server time).
+	it.each([
+		['ahead', 5 * 60_000],
+		['behind', -5 * 60_000],
+	])('card countdown matches the server endsAt with the browser clock 5 minutes %s', async (_name, shift) => {
+		const serverNow = Math.floor(Date.now() / 1000) * 1000;
+		const endsAt = new Date(serverNow + 30 * 60_000).toISOString();
+		server.use(
+			http.get(`${API_URL}/auctions`, () =>
+				HttpResponse.json(
+					{ items: [auction({ endsAt })], page: 1, pageSize: 20, total: 1 },
+					{ headers: { Date: new Date(serverNow).toUTCString() } },
+				),
+			),
+		);
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date(serverNow + shift));
+		renderPage();
+		const card = await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(within(card).getByText('30m 0s')).toBeInTheDocument();
+	});
+
+	it('leaves the offset at 0 when the response has no readable Date header', async () => {
+		serve();
+		const { store } = renderPage();
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(store.getState().clock.offset).toBe(0);
+	});
+});
+
+describe('min price above max price (BUG-4)', () => {
+	it('shows a helpful message on the price fields and sends no request', async () => {
+		serve();
+		renderPage('/auctions?minPrice=50000&maxPrice=1000');
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Min price must not exceed max price');
+		expect(screen.getByLabelText('Min price (€)')).toBeInvalid();
+		expect(screen.getByLabelText('Max price (€)')).toBeInvalid();
+		expect(screen.queryByText('Please check the highlighted fields.')).toBeNull();
+		expect(screen.queryByTestId('auction-skeleton')).toBeNull();
+		expect(requests).toHaveLength(0);
+	});
+
+	it('disables the sort select (and keeps it in place) while the range is invalid', async () => {
+		serve();
+		renderPage('/auctions?minPrice=50000&maxPrice=1000');
+		const alert = await screen.findByRole('alert');
+		expect(screen.getByLabelText('Sort by')).toBeDisabled();
+		// the message is outside the flex row of fields, so it cannot push Sort onto a new line under the other fields
+		expect(alert.closest('.filters__fields')).toBeNull();
+		expect(screen.getByLabelText('Sort by').closest('.filters__fields')).not.toBeNull();
+		expect(screen.getByLabelText('Status')).toBeEnabled();
+	});
+
+	it('enables the sort select again once the range is fixed', async () => {
+		serve();
+		renderPage('/auctions?minPrice=50000&maxPrice=1000');
+		await screen.findByRole('alert');
+		await userEvent.clear(screen.getByLabelText('Min price (€)'));
+		await userEvent.type(screen.getByLabelText('Min price (€)'), '5{Enter}');
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(screen.getByLabelText('Sort by')).toBeEnabled();
+	});
+
+	it('requests again as soon as the range is fixed', async () => {
+		serve();
+		renderPage('/auctions?minPrice=50000&maxPrice=1000');
+		await screen.findByRole('alert');
+		await userEvent.clear(screen.getByLabelText('Max price (€)'));
+		await userEvent.type(screen.getByLabelText('Max price (€)'), '600{Enter}');
+		expect(await screen.findByRole('link', { name: /Denim jacket/ })).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(lastRequest().searchParams.get('minPrice')).toBe('50000');
+		expect(lastRequest().searchParams.get('maxPrice')).toBe('60000');
+	});
+
+	it('accepts min equal to max', async () => {
+		serve();
+		renderPage('/auctions?minPrice=1000&maxPrice=1000');
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(screen.queryByRole('alert')).toBeNull();
 	});
 });
 

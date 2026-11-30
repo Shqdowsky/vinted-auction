@@ -44,10 +44,17 @@ describe('exports match api.md', () => {
 		expect(apiMd).toMatch(/<= 120s/);
 	});
 
-	it('exports constants only (no unexpected runtime exports)', () => {
+	it('exports constants only (no unexpected runtime exports); Phase 2 adds the sort and default constants', () => {
 		expect(Object.keys(shared).sort()).toEqual(
-			['ANTI_SNIPING_SECONDS', 'AUCTION_STATUSES', 'BID_RATE_LIMIT', 'BID_RATE_WINDOW_SECONDS', 'CATEGORIES', 'ERROR_CODES', 'PAGE_SIZE'],
+			[
+				'ANTI_SNIPING_SECONDS', 'AUCTION_SORTS', 'AUCTION_STATUSES', 'BID_RATE_LIMIT', 'BID_RATE_WINDOW_SECONDS',
+				'CATEGORIES', 'DEFAULT_AUCTION_SORT', 'DEFAULT_AUCTION_STATUS', 'ERROR_CODES', 'PAGE_SIZE',
+			],
 		);
+		const s = shared as Record<string, unknown>;
+		expect([...(s.AUCTION_SORTS as string[])].sort()).toEqual(['ending_soon', 'newest', 'price_asc', 'price_desc']);
+		expect(s.DEFAULT_AUCTION_SORT).toBe('newest');
+		expect(s.DEFAULT_AUCTION_STATUS).toBe('active');
 	});
 });
 

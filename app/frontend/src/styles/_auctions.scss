@@ -10,6 +10,10 @@
 		color: var(--color-accent);
 	}
 
+	&__error {
+		margin: 8px 0 0;
+	}
+
 	&__fields {
 		display: flex;
 		flex-wrap: wrap;
@@ -48,6 +52,9 @@
 }
 
 .chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 	margin: 0 0 16px;
 }
 
