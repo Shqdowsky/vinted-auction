@@ -1,9 +1,10 @@
-// Mirrors api.md v0.1.2. Money is an integer in cents. Timestamps are ISO 8601 UTC strings.
-import type { CATEGORIES, AUCTION_STATUSES } from './constants';
+// Mirrors api.md v0.1.3. Money is an integer in cents. Timestamps are ISO 8601 UTC strings.
+import type { CATEGORIES, AUCTION_STATUSES, AUCTION_SORTS } from './constants';
 import type { ErrorCode } from './errors';
 
 export type Category = (typeof CATEGORIES)[number];
 export type AuctionStatus = (typeof AUCTION_STATUSES)[number];
+export type AuctionSort = (typeof AUCTION_SORTS)[number];
 
 /** Public user. `avatar` is a url or null. */
 export interface User {
@@ -52,4 +53,70 @@ export interface Paged<T> {
 	page: number;
 	pageSize: number;
 	total: number;
+}
+
+/** Row of GET /auctions. `image` is the first image url or null. */
+export interface AuctionSummary {
+	id: number;
+	title: string;
+	category: Category;
+	status: AuctionStatus;
+	image: string | null;
+	startPrice: number;
+	currentPrice: number;
+	bidCount: number;
+	endsAt: string;
+	seller: User;
+}
+
+export interface AuctionImage {
+	url: string;
+	position: number;
+}
+
+export interface AuctionDetail {
+	id: number;
+	title: string;
+	description: string;
+	category: Category;
+	status: AuctionStatus;
+	images: AuctionImage[];
+	startPrice: number;
+	minIncrement: number;
+	currentPrice: number;
+	bidCount: number;
+	endsAt: string;
+	createdAt: string;
+	/** User id of the highest bidder, or null. */
+	leaderId: number | null;
+	/** Only when status = ended. */
+	winner: User | null;
+	finalPrice: number | null;
+	seller: User & { memberSince: string; auctionsSold: number };
+	/** ISO, for the countdown offset. */
+	serverTime: string;
+}
+
+/** 200 from GET /auctions/:id. */
+export interface AuctionDetailResponse {
+	auction: AuctionDetail;
+}
+
+export interface Bid {
+	id: number;
+	auctionId: number;
+	amount: number;
+	createdAt: string;
+	user: User;
+}
+
+/** Query of GET /auctions (after validation; prices in cents). */
+export interface AuctionListQuery {
+	category?: Category;
+	status?: AuctionStatus;
+	q?: string;
+	minPrice?: number;
+	maxPrice?: number;
+	sort?: AuctionSort;
+	page?: number;
 }
