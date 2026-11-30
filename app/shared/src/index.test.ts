@@ -3,11 +3,28 @@ import {
 	ANTI_SNIPING_SECONDS,
 	BID_RATE_LIMIT,
 	BID_RATE_WINDOW_SECONDS,
+	AUCTION_SORTS,
 	CATEGORIES,
+	DEFAULT_AUCTION_SORT,
+	DEFAULT_AUCTION_STATUS,
 	ERROR_CODES,
 	PAGE_SIZE,
 } from './index';
-import type { AuthResponse, ErrorBody, LoginRequest, RegisterRequest, User, UserSelf } from './index';
+import type {
+	AuctionDetail,
+	AuctionDetailResponse,
+	AuctionListQuery,
+	AuctionSort,
+	AuctionSummary,
+	AuthResponse,
+	Bid,
+	ErrorBody,
+	LoginRequest,
+	Paged,
+	RegisterRequest,
+	User,
+	UserSelf,
+} from './index';
 
 describe('@auction/shared constants', () => {
 	it('lists the seven categories from api.md', () => {
@@ -52,5 +69,57 @@ describe('@auction/shared types', () => {
 		const res: AuthResponse = { token: 't', user: self };
 		const err: ErrorBody = { error: 'email_taken' };
 		expect([register, login, res, err].length).toBe(4);
+	});
+});
+
+describe('@auction/shared auction contract', () => {
+	it('lists the four sort values from api.md', () => {
+		expect([...AUCTION_SORTS]).toEqual(['ending_soon', 'newest', 'price_asc', 'price_desc']);
+	});
+
+	it('defaults to status active and sort newest', () => {
+		expect(DEFAULT_AUCTION_STATUS).toBe('active');
+		expect(DEFAULT_AUCTION_SORT).toBe('newest');
+	});
+
+	it('compiles the auction shapes from api.md', () => {
+		const seller: User = { id: 2, name: 'Bo', avatar: null };
+		const summary: AuctionSummary = {
+			id: 1,
+			title: 'Jacket',
+			category: 'men',
+			status: 'active',
+			image: null,
+			startPrice: 500,
+			currentPrice: 700,
+			bidCount: 2,
+			endsAt: '2026-11-27T14:00:00.000Z',
+			seller,
+		};
+		const detail: AuctionDetail = {
+			id: 1,
+			title: 'Jacket',
+			description: '',
+			category: 'men',
+			status: 'ended',
+			images: [{ url: '/uploads/a.png', position: 0 }],
+			startPrice: 500,
+			minIncrement: 50,
+			currentPrice: 700,
+			bidCount: 2,
+			endsAt: '2026-11-27T14:00:00.000Z',
+			createdAt: '2026-11-20T14:00:00.000Z',
+			leaderId: null,
+			winner: seller,
+			finalPrice: 700,
+			seller: { ...seller, memberSince: '2026-01-01T00:00:00.000Z', auctionsSold: 3 },
+			serverTime: '2026-11-27T14:00:00.000Z',
+		};
+		const bid: Bid = { id: 1, auctionId: 1, amount: 700, createdAt: detail.createdAt, user: seller };
+		const sort: AuctionSort = 'price_asc';
+		const query: AuctionListQuery = { category: 'men', status: 'active', q: 'x', minPrice: 0, maxPrice: 9, sort, page: 1 };
+		const page: Paged<AuctionSummary> = { items: [summary], page: 1, pageSize: 20, total: 1 };
+		const detailRes: AuctionDetailResponse = { auction: detail };
+		expect([bid, query, page, detailRes].length).toBe(4);
 	});
 });

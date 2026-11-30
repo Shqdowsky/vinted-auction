@@ -23,6 +23,41 @@ h1 {
 	font-weight: 600;
 }
 
+// User-supplied text (titles up to 100 characters, names, search terms) can be one long word: let it wrap
+// instead of pushing the page wider than the viewport (BUG-5).
+.auction h1,
+.auction__description,
+.auction__category,
+.auction-card__title,
+.auction-card__seller,
+.bid-list__user,
+.seller-card a,
+.chip {
+	overflow-wrap: anywhere;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.countdown {
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	color: var(--color-text);
+
+	&--ended {
+		color: var(--color-muted);
+	}
+}
+
 .container {
 	max-width: $container;
 	margin: 0 auto;

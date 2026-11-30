@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney } from './format';
+import { formatDate, formatDay, formatMoney } from './format';
+
+describe('formatDay', () => {
+	it('formats an ISO timestamp as a date without a time', () => {
+		expect(formatDay('2026-01-01T00:00:00.000Z', { timeZone: 'UTC' })).toBe('1 Jan 2026');
+	});
+
+	it('returns a placeholder for an invalid date', () => {
+		expect(formatDay('nope')).toBe('-');
+	});
+});
 
 describe('formatMoney', () => {
 	it.each([

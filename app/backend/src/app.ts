@@ -44,7 +44,8 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
 export function createApp(deps: AppDeps): express.Express {
 	const app = express();
 	// Callback form so a foreign Origin gets no CORS headers at all (a fixed string is echoed back to everyone).
-	app.use(cors({ origin: (origin, cb) => cb(null, origin === deps.corsOrigin) }));
+	// `Date` is not a CORS-safelisted response header; exposing it lets the browser read the server clock.
+	app.use(cors({ origin: (origin, cb) => cb(null, origin === deps.corsOrigin), exposedHeaders: ['Date'] }));
 	app.use(express.json());
 	app.use('/uploads', express.static(deps.uploadsDir));
 	app.use(createHealthRouter(deps.health));

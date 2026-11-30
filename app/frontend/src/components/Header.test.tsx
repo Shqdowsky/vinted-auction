@@ -12,12 +12,14 @@ describe('Header', () => {
 		expect(screen.getByRole('link', { name: /vinted/i })).toHaveAttribute('href', '/');
 	});
 
-	it('has the two extension nav buttons: All products and Live auctions', () => {
+	// CEO decision: no separate "Ending soon" link; Live auctions is enough (the sort dropdown reaches ending_soon).
+	it('has the two extension nav buttons: All products and Live auctions, and no Ending soon link', () => {
 		renderRoutes(routes);
 		const nav = screen.getByRole('navigation', { name: 'Main' });
 		expect(within(nav).getAllByRole('link')).toHaveLength(2);
 		expect(within(nav).getByRole('link', { name: 'All products' })).toHaveAttribute('href', '/');
 		expect(within(nav).getByRole('link', { name: 'Live auctions' })).toHaveAttribute('href', '/auctions');
+		expect(screen.queryByRole('link', { name: /ending soon/i })).toBeNull();
 	});
 
 	it('has a link per category in a second row, with Vinted labels', () => {

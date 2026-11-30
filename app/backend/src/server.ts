@@ -1,5 +1,8 @@
 import path from 'node:path';
 import { createApp } from './app';
+import { createAuctionsRouter } from './auctions/routes';
+import { createPgAuctionRepo } from './auctions/pgRepo';
+import { createRedisLiveStore } from './auctions/liveStore';
 import { createAuthRouter } from './auth/routes';
 import { createPgUserRepo } from './auth/userRepo';
 import { getConfig } from './config';
@@ -15,7 +18,10 @@ const app = createApp({
 	corsOrigin: config.corsOrigin,
 	uploadsDir: path.resolve(process.cwd(), 'uploads'),
 	health: createHealthCheck(pool, redis),
-	routes: [['/auth', createAuthRouter({ repo: createPgUserRepo(pool), jwtSecret: config.jwtSecret })]],
+	routes: [
+		['/auth', createAuthRouter({ repo: createPgUserRepo(pool), jwtSecret: config.jwtSecret })],
+		['/auctions', createAuctionsRouter({ repo: createPgAuctionRepo(pool), live: createRedisLiveStore(redis) })],
+	],
 });
 
 const server = app.listen(config.port, () => {

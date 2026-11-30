@@ -7,6 +7,7 @@ import { LanguageMenu } from './LanguageMenu';
 import { Logo } from './Logo';
 import { SearchBar } from './SearchBar';
 
+// CEO decision: there is no separate "Ending soon" link; "Live auctions" is enough and the sort select reaches ending_soon.
 export function Header() {
 	const user = useAppSelector((s) => s.auth.user);
 

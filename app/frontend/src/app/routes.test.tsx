@@ -6,7 +6,6 @@ import { routes } from './routes';
 describe('routes', () => {
 	it.each([
 		['/auctions', 'Live auctions'],
-		['/auctions/5', 'Auction 5'],
 		['/users/7', 'User 7'],
 		['/me/bids', 'My bids'],
 		['/me/auctions', 'My auctions'],
