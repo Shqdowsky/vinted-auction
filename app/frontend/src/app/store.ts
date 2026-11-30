@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { api } from '../lib/api';
 import { authReducer, loadAuth, saveAuth } from '../features/auth/authSlice';
+import { clockReducer } from '../features/time/timeSlice';
 
 export function makeStore() {
 	const store = configureStore({
-		reducer: { auth: authReducer, [api.reducerPath]: api.reducer },
+		reducer: { auth: authReducer, clock: clockReducer, [api.reducerPath]: api.reducer },
 		preloadedState: { auth: loadAuth() },
 		middleware: (getDefault) => getDefault().concat(api.middleware),
 	});

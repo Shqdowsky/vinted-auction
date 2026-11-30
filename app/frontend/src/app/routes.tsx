@@ -3,9 +3,9 @@ import { Layout } from '../components/Layout';
 import { RequireAuth } from '../components/RequireAuth';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
+import { AuctionPage } from '../pages/AuctionPage';
+import { AuctionsPage } from '../pages/AuctionsPage';
 import {
-	AuctionPage,
-	AuctionsPage,
 	HomePage,
 	MyAuctionsPage,
 	MyBidsPage,

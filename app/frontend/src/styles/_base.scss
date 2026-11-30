@@ -23,6 +23,28 @@ h1 {
 	font-weight: 600;
 }
 
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.countdown {
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	color: var(--color-text);
+
+	&--ended {
+		color: var(--color-muted);
+	}
+}
+
 .container {
 	max-width: $container;
 	margin: 0 auto;

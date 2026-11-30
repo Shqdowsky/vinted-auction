@@ -1,14 +1,50 @@
-import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { parseAuctionQuery, withFilters } from '../features/auctions/auctionFilters';
+import { useDebounced } from '../lib/useDebounced';
 
+const DEBOUNCE_MS = 400;
+
+/**
+ * Searches as you type, once you pause. On /auctions it keeps the other filters (and resets the page);
+ * elsewhere it opens /auctions?q=. Enter searches immediately.
+ */
 export function SearchBar() {
-	const [value, setValue] = useState('');
 	const navigate = useNavigate();
+	const { pathname } = useLocation();
+	const [params] = useSearchParams();
+	const onAuctions = pathname === '/auctions';
+	const urlQ = onAuctions ? (parseAuctionQuery(params).q ?? '') : '';
+
+	const [value, setValue] = useState(urlQ);
+	const debounced = useDebounced(value.trim(), DEBOUNCE_MS);
+	const pushed = useRef(urlQ); // the q this component last wrote (or last saw) in the URL
+	const latest = useRef({ onAuctions, params });
+	latest.current = { onAuctions, params };
+
+	function search(q: string) {
+		const { onAuctions: here, params: current } = latest.current;
+		pushed.current = q;
+		if (here) navigate({ pathname: '/auctions', search: withFilters(current, { q: q || undefined }).toString() }, { replace: true });
+		else navigate({ pathname: '/auctions', search: q ? new URLSearchParams({ q }).toString() : '' });
+	}
+
+	// q changed somewhere else (chip cleared, back/forward, a header link): show it in the box.
+	useEffect(() => {
+		if (urlQ === pushed.current) return;
+		pushed.current = urlQ;
+		setValue(urlQ);
+	}, [urlQ]);
+
+	// The user paused typing.
+	useEffect(() => {
+		if (debounced !== pushed.current) search(debounced);
+	}, [debounced]); // eslint-disable-line react-hooks/exhaustive-deps -- search() reads fresh state through refs
 
 	function onSubmit(e: FormEvent) {
 		e.preventDefault();
 		const q = value.trim();
-		navigate({ pathname: '/auctions', search: q ? new URLSearchParams({ q }).toString() : '' });
+		if (q !== pushed.current) search(q);
 	}
 
 	return (
