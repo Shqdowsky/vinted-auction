@@ -1,9 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../app';
-import { createAuctionsRouter } from './routes';
-import { FakeAuctionRepo, FakeLiveStore, detailRow, seller, summaryRow } from './fakes';
-import type { BidRow } from './types';
+import { createApp } from '../../app';
+import { createAuctionsRouter } from './auctions.routes';
+import { FakeAuctionRepo, FakeLiveStore, detailRow, seller, summaryRow } from '../fakes';
+import type { BidRow } from '../types';
 
 const NOW = new Date('2026-11-30T12:00:00.000Z');
 

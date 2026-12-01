@@ -3,8 +3,19 @@ import {
 	ANTI_SNIPING_SECONDS,
 	BID_RATE_LIMIT,
 	BID_RATE_WINDOW_SECONDS,
+	ALLOWED_IMAGE_MIME_TYPES,
 	AUCTION_SORTS,
 	CATEGORIES,
+	MAX_AUCTION_DURATION_DAYS,
+	MAX_DESCRIPTION_LENGTH,
+	MAX_IMAGES,
+	MAX_IMAGE_BYTES,
+	MAX_TITLE_LENGTH,
+	MIN_DESCRIPTION_LENGTH,
+	MIN_INCREMENT,
+	MIN_START_PRICE,
+	MIN_TITLE_LENGTH,
+	IMAGE_FIELD_NAME,
 	DEFAULT_AUCTION_SORT,
 	DEFAULT_AUCTION_STATUS,
 	ERROR_CODES,
@@ -14,6 +25,8 @@ import type {
 	AuctionDetail,
 	AuctionDetailResponse,
 	AuctionListQuery,
+	CreateAuctionFields,
+	CreateAuctionResponse,
 	AuctionSort,
 	AuctionSummary,
 	AuthResponse,
@@ -121,5 +134,32 @@ describe('@auction/shared auction contract', () => {
 		const page: Paged<AuctionSummary> = { items: [summary], page: 1, pageSize: 20, total: 1 };
 		const detailRes: AuctionDetailResponse = { auction: detail };
 		expect([bid, query, page, detailRes].length).toBe(4);
+	});
+});
+
+describe('@auction/shared create-auction limits', () => {
+	it('matches POST /auctions in api.md', () => {
+		expect([MIN_TITLE_LENGTH, MAX_TITLE_LENGTH]).toEqual([3, 100]);
+		expect([MIN_DESCRIPTION_LENGTH, MAX_DESCRIPTION_LENGTH]).toEqual([0, 2000]);
+		expect(MIN_START_PRICE).toBe(100);
+		expect(MIN_INCREMENT).toBe(50);
+		expect(MAX_IMAGES).toBe(5);
+		expect(MAX_IMAGE_BYTES).toBe(5 * 1024 * 1024);
+		expect([...ALLOWED_IMAGE_MIME_TYPES]).toEqual(['image/jpeg', 'image/png', 'image/webp']);
+		expect(MAX_AUCTION_DURATION_DAYS).toBe(14);
+		expect(IMAGE_FIELD_NAME).toBe('images');
+	});
+
+	it('compiles the request fields and the 201 body', () => {
+		const fields: CreateAuctionFields = {
+			title: 'Jacket',
+			description: '',
+			category: 'men',
+			startPrice: 100,
+			minIncrement: 50,
+			endsAt: '2026-11-27T14:00:00.000Z',
+		};
+		const res: Partial<CreateAuctionResponse> = {};
+		expect([fields, res].length).toBe(2);
 	});
 });

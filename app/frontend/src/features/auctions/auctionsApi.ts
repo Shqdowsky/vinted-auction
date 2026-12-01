@@ -1,4 +1,4 @@
-import type { AuctionDetail, AuctionDetailResponse, AuctionListQuery, AuctionSummary, Bid, Paged } from '@auction/shared';
+import type { AuctionDetail, AuctionDetailResponse, AuctionListQuery, AuctionSummary, Bid, CreateAuctionResponse, Paged } from '@auction/shared';
 import type { FetchBaseQueryMeta } from '@reduxjs/toolkit/query/react';
 import { api } from '../../lib/api';
 import { syncClock, syncClockApprox } from '../time/timeSlice';
@@ -51,7 +51,13 @@ export const auctionsApi = api.injectEndpoints({
 			query: ({ id, page }) => ({ url: `/auctions/${id}/bids`, params: page ? { page } : undefined }),
 			providesTags: (_res, _err, { id }) => [{ type: 'Bids', id }],
 		}),
+		/** Body is multipart FormData (api.md POST /auctions); fetch adds the boundary, so no Content-Type is set here. */
+		createAuction: build.mutation<AuctionDetail, FormData>({
+			query: (body) => ({ url: '/auctions', method: 'POST', body }),
+			transformResponse: (res: CreateAuctionResponse) => res.auction,
+			invalidatesTags: [{ type: 'AuctionList', id: 'LIST' }],
+		}),
 	}),
 });
 
-export const { useGetAuctionsQuery, useGetAuctionQuery, useGetAuctionBidsQuery } = auctionsApi;
+export const { useGetAuctionsQuery, useGetAuctionQuery, useGetAuctionBidsQuery, useCreateAuctionMutation } = auctionsApi;

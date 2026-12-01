@@ -13,7 +13,7 @@ import { createRedis } from '../config/redis';
 import { auctionKey } from '../db/jobs';
 import { createRedisLiveStore } from './liveStore';
 import { createPgAuctionRepo } from './pgRepo';
-import { createAuctionsRouter } from './routes';
+import { createAuctionsRouter } from './routes/auctions.routes';
 
 let config: Config | undefined;
 try {

@@ -44,17 +44,23 @@ describe('exports match api.md', () => {
 		expect(apiMd).toMatch(/<= 120s/);
 	});
 
-	it('exports constants only (no unexpected runtime exports); Phase 2 adds the sort and default constants', () => {
+	it('exports constants only (no unexpected runtime exports); Phase 2 adds the sort and default constants, Phase 3 the creation limits', () => {
 		expect(Object.keys(shared).sort()).toEqual(
 			[
-				'ANTI_SNIPING_SECONDS', 'AUCTION_SORTS', 'AUCTION_STATUSES', 'BID_RATE_LIMIT', 'BID_RATE_WINDOW_SECONDS',
-				'CATEGORIES', 'DEFAULT_AUCTION_SORT', 'DEFAULT_AUCTION_STATUS', 'ERROR_CODES', 'PAGE_SIZE',
-			],
+				'ALLOWED_IMAGE_MIME_TYPES', 'ANTI_SNIPING_SECONDS', 'AUCTION_SORTS', 'AUCTION_STATUSES', 'BID_RATE_LIMIT',
+				'BID_RATE_WINDOW_SECONDS', 'CATEGORIES', 'DEFAULT_AUCTION_SORT', 'DEFAULT_AUCTION_STATUS', 'ERROR_CODES',
+				'IMAGE_FIELD_NAME', 'MAX_AUCTION_DURATION_DAYS', 'MAX_DESCRIPTION_LENGTH', 'MAX_IMAGES', 'MAX_IMAGE_BYTES',
+				'MAX_TITLE_LENGTH', 'MIN_DESCRIPTION_LENGTH', 'MIN_INCREMENT', 'MIN_START_PRICE', 'MIN_TITLE_LENGTH', 'PAGE_SIZE',
+			].sort(),
 		);
 		const s = shared as Record<string, unknown>;
 		expect([...(s.AUCTION_SORTS as string[])].sort()).toEqual(['ending_soon', 'newest', 'price_asc', 'price_desc']);
 		expect(s.DEFAULT_AUCTION_SORT).toBe('newest');
 		expect(s.DEFAULT_AUCTION_STATUS).toBe('active');
+		// api.md POST /auctions: title 3-100, description 0-2000, startPrice >= 100, minIncrement >= 50, 1-5 images of max 5 MB, endsAt <= 14 d.
+		expect([s.MIN_TITLE_LENGTH, s.MAX_TITLE_LENGTH, s.MIN_DESCRIPTION_LENGTH, s.MAX_DESCRIPTION_LENGTH]).toEqual([3, 100, 0, 2000]);
+		expect([s.MIN_START_PRICE, s.MIN_INCREMENT, s.MAX_IMAGES, s.MAX_IMAGE_BYTES, s.MAX_AUCTION_DURATION_DAYS]).toEqual([100, 50, 5, 5 * 1024 * 1024, 14]);
+		expect([...(s.ALLOWED_IMAGE_MIME_TYPES as string[])].sort()).toEqual(['image/jpeg', 'image/png', 'image/webp']);
 	});
 });
 

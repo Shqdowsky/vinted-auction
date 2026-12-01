@@ -1,6 +1,6 @@
 import { PAGE_SIZE } from '@auction/shared';
 import type { AuctionStatus, Category } from '@auction/shared';
-import type { Pool } from 'pg';
+import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import { buildListQueries } from './sql';
 import type { AuctionRepo, BidRow, DetailRow, SummaryRow } from './types';
 
@@ -43,6 +43,11 @@ interface DetailDb {
 	winner_avatar: string | null;
 }
 
+/** A Pool or a checked-out client: lets findDetail run inside a transaction. */
+export interface Queryable {
+	query<R extends QueryResultRow>(sql: string, params?: unknown[]): Promise<QueryResult<R>>;
+}
+
 export function createPgAuctionRepo(pool: Pool): AuctionRepo {
 	return {
 		async list(filters) {
@@ -68,55 +73,7 @@ export function createPgAuctionRepo(pool: Pool): AuctionRepo {
 		},
 
 		async findDetail(id) {
-			const [main, images] = await Promise.all([
-				pool.query<DetailDb>(
-					`SELECT a.id, a.title, a.description, a.category, a.status, a.start_price, a.min_increment,
-						a.current_price, a.ends_at, a.created_at, a.final_price, a.winner_id,
-						(SELECT count(*)::int FROM bids b WHERE b.auction_id = a.id) AS bid_count,
-						(SELECT b.user_id FROM bids b WHERE b.auction_id = a.id ORDER BY b.id DESC LIMIT 1) AS last_bidder_id,
-						s.id AS seller_id, s.name AS seller_name, s.avatar AS seller_avatar, s.created_at AS seller_created_at,
-						(SELECT count(*)::int FROM auctions x WHERE x.seller_id = a.seller_id AND x.status = 'ended') AS auctions_sold,
-						w.name AS winner_name, w.avatar AS winner_avatar
-					FROM auctions a
-					JOIN users s ON s.id = a.seller_id
-					LEFT JOIN users w ON w.id = a.winner_id
-					WHERE a.id = $1`,
-					[id],
-				),
-				pool.query<{ url: string; position: number }>(
-					'SELECT url, position FROM auction_images WHERE auction_id = $1 ORDER BY position',
-					[id],
-				),
-			]);
-			const r = main.rows[0];
-			if (!r) return null;
-			const row: DetailRow = {
-				id: r.id,
-				title: r.title,
-				description: r.description,
-				category: r.category,
-				status: r.status,
-				startPrice: r.start_price,
-				minIncrement: r.min_increment,
-				currentPrice: r.current_price,
-				bidCount: r.bid_count,
-				endsAt: r.ends_at,
-				createdAt: r.created_at,
-				finalPrice: r.final_price,
-				winnerId: r.winner_id,
-				lastBidderId: r.last_bidder_id,
-				winner:
-					r.winner_id === null ? null : { id: r.winner_id, name: r.winner_name!, avatar: r.winner_avatar },
-				seller: {
-					id: r.seller_id,
-					name: r.seller_name,
-					avatar: r.seller_avatar,
-					createdAt: r.seller_created_at,
-					auctionsSold: r.auctions_sold,
-				},
-				images: images.rows.map((i) => ({ url: i.url, position: i.position })),
-			};
-			return row;
+			return queryDetail(pool, id);
 		},
 
 		async listBids(auctionId, page) {
@@ -156,4 +113,57 @@ export function createPgAuctionRepo(pool: Pool): AuctionRepo {
 			return { rows, total };
 		},
 	};
+}
+
+/** Reads one auction with its seller, winner and images; null when it does not exist. */
+export async function queryDetail(db: Queryable, id: number): Promise<DetailRow | null> {
+	const [main, images] = await Promise.all([
+		db.query<DetailDb>(
+			`SELECT a.id, a.title, a.description, a.category, a.status, a.start_price, a.min_increment,
+				a.current_price, a.ends_at, a.created_at, a.final_price, a.winner_id,
+				(SELECT count(*)::int FROM bids b WHERE b.auction_id = a.id) AS bid_count,
+				(SELECT b.user_id FROM bids b WHERE b.auction_id = a.id ORDER BY b.id DESC LIMIT 1) AS last_bidder_id,
+				s.id AS seller_id, s.name AS seller_name, s.avatar AS seller_avatar, s.created_at AS seller_created_at,
+				(SELECT count(*)::int FROM auctions x WHERE x.seller_id = a.seller_id AND x.status = 'ended') AS auctions_sold,
+				w.name AS winner_name, w.avatar AS winner_avatar
+			FROM auctions a
+			JOIN users s ON s.id = a.seller_id
+			LEFT JOIN users w ON w.id = a.winner_id
+			WHERE a.id = $1`,
+			[id],
+		),
+		db.query<{ url: string; position: number }>(
+			'SELECT url, position FROM auction_images WHERE auction_id = $1 ORDER BY position',
+			[id],
+		),
+	]);
+	const r = main.rows[0];
+	if (!r) return null;
+	const row: DetailRow = {
+		id: r.id,
+		title: r.title,
+		description: r.description,
+		category: r.category,
+		status: r.status,
+		startPrice: r.start_price,
+		minIncrement: r.min_increment,
+		currentPrice: r.current_price,
+		bidCount: r.bid_count,
+		endsAt: r.ends_at,
+		createdAt: r.created_at,
+		finalPrice: r.final_price,
+		winnerId: r.winner_id,
+		lastBidderId: r.last_bidder_id,
+		winner:
+			r.winner_id === null ? null : { id: r.winner_id, name: r.winner_name!, avatar: r.winner_avatar },
+		seller: {
+			id: r.seller_id,
+			name: r.seller_name,
+			avatar: r.seller_avatar,
+			createdAt: r.seller_created_at,
+			auctionsSold: r.auctions_sold,
+		},
+		images: images.rows.map((i) => ({ url: i.url, position: i.position })),
+	};
+	return row;
 }
