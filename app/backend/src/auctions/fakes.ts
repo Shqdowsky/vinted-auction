@@ -102,6 +102,8 @@ type CleanupStep = 'rollback' | 'removeHash' | 'removeJob' | 'removeFiles';
 export class FakeCreateStack {
 	failAt: Step | undefined;
 	failCleanup: CleanupStep | undefined;
+	/** Thrown instead of the generic error at `failAt`. */
+	failError: Error | undefined;
 	calls: string[] = [];
 	rows: DetailRow[] = [];
 	images: Array<{ url: string; position: number }> = [];
@@ -115,7 +117,7 @@ export class FakeCreateStack {
 
 	private step(name: Step): void {
 		this.calls.push(name);
-		if (this.failAt === name) throw new Error(`forced failure at ${name}`);
+		if (this.failAt === name) throw this.failError ?? new Error(`forced failure at ${name}`);
 	}
 
 	private cleanup(name: CleanupStep): void {

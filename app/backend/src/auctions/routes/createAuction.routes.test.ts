@@ -5,6 +5,7 @@ import { createApp } from '../../app';
 import { signToken } from '../../auth/token';
 import { createAuctionsRouter } from './auctions.routes';
 import { FakeAuctionRepo, FakeCreateStack, FakeLiveStore } from '../fakes';
+import { UserNotFoundError } from '../../errors';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const SECRET = 'test-secret';
@@ -394,6 +395,21 @@ describe('POST /auctions: file validation', () => {
 		const res = await post(app, { fields });
 		expect(res.status).toBe(400);
 		expect(res.body.error).toBe('validation_error');
+	});
+});
+
+describe('POST /auctions: token of a user that does not exist', () => {
+	it('gives 401 unauthorized, not 500, and leaves nothing behind', async () => {
+		const { app, stack } = setup();
+		stack.failAt = 'insertAuction';
+		stack.failError = new UserNotFoundError();
+		const res = await post(app, { token: signToken(2_000_000_000, SECRET) });
+		expect(res.status).toBe(401);
+		expect(res.body.error).toBe('unauthorized');
+		expect(stack.rows).toHaveLength(0);
+		expect(stack.hashes.size).toBe(0);
+		expect(stack.jobs.size).toBe(0);
+		expect(stack.files.size).toBe(0);
 	});
 });
 

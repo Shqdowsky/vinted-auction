@@ -172,6 +172,25 @@ describe.skipIf(!config)('create auction against the real test database', () => 
 		},
 	);
 
+	it('Postgres + disk: a validly signed token for a user that does not exist gives 401 and leaves nothing', async () => {
+		const before = (await readdir(uploadsDir)).length;
+		const title = 'pg-disk-ghost-seller';
+		const res = await request(appWith({}))
+			.post('/auctions')
+			.set('Authorization', `Bearer ${signToken(2_000_000_000, SECRET)}`)
+			.field('title', title)
+			.field('description', '')
+			.field('category', 'men')
+			.field('startPrice', '1234')
+			.field('minIncrement', '50')
+			.field('endsAt', new Date(Date.now() + 3600_000).toISOString())
+			.attach('images', png, { filename: 'a.png', contentType: 'image/png' });
+		expect(res.status, JSON.stringify(res.body)).toBe(401);
+		expect(res.body.error).toBe('unauthorized');
+		expect(await countRows(title)).toBe(0);
+		expect((await readdir(uploadsDir)).length).toBe(before);
+	});
+
 	it('Postgres + disk: a failure inside the insert (a NUL byte that passes through unchecked) rolls back', async () => {
 		// Bypass route validation by calling the adapter directly with an input Postgres itself refuses.
 		const tx = await createPgAuctionWriter(pool).begin();

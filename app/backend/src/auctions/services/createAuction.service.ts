@@ -95,6 +95,7 @@ export async function createAuction(
 			await attempt('remove end job', () => jobs.removeJob(auctionId));
 		}
 		await attempt('delete files', () => files.removeFiles(stored.map((s) => s.name)));
+		// UserNotFoundError passes through untouched: the app's error handler answers it with 401, after the cleanup above.
 		throw err;
 	}
 }

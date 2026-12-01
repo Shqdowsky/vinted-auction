@@ -2,7 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import type { ErrorRequestHandler, RequestHandler, Router } from 'express';
 import type { ErrorBody } from '@auction/shared';
-import { HttpError } from './errors';
+import { HttpError, UserNotFoundError } from './errors';
 import { createHealthRouter } from './health/routes/health.routes';
 import type { HealthCheck } from './health/services/health.service';
 
@@ -27,6 +27,12 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
 		const body: ErrorBody = { error: err.code, message: err.message };
 		if (err.details !== undefined) body.details = err.details;
 		res.status(err.status).json(body);
+		return;
+	}
+	// Valid signature, but the user was deleted: api.md section 0 says 401, same as GET /auth/me.
+	if (err instanceof UserNotFoundError) {
+		const body: ErrorBody = { error: 'unauthorized', message: 'User no longer exists' };
+		res.status(401).json(body);
 		return;
 	}
 	// body-parser marks malformed JSON with a 4xx status; that is the client's fault, not ours.

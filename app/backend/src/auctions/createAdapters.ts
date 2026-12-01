@@ -6,6 +6,7 @@ import type { Redis } from 'ioredis';
 import type { Pool, PoolClient } from 'pg';
 import { auctionKey, endJobId } from '../db/jobs';
 import { queryDetail } from './pgRepo';
+import { rethrowUserFkViolation } from '../db/userFk';
 import type { AuctionWriter, EndJobScheduler, FileStore, LiveWriter } from './types';
 
 export function createPgAuctionWriter(pool: Pool): AuctionWriter {
@@ -27,14 +28,19 @@ export function createPgAuctionWriter(pool: Pool): AuctionWriter {
 			}
 			return {
 				async insertAuction(a) {
-					const res = await client.query<{ id: number }>(
-						// current_price starts at start_price; status takes its 'active' default.
-						`INSERT INTO auctions (seller_id, title, description, category, start_price, min_increment, current_price, ends_at)
-						VALUES ($1, $2, $3, $4, $5, $6, $5, $7)
-						RETURNING id`,
-						[a.sellerId, a.title, a.description, a.category, a.startPrice, a.minIncrement, a.endsAt],
-					);
-					return res.rows[0]!.id;
+					try {
+						const res = await client.query<{ id: number }>(
+							// current_price starts at start_price; status takes its 'active' default.
+							`INSERT INTO auctions (seller_id, title, description, category, start_price, min_increment, current_price, ends_at)
+							VALUES ($1, $2, $3, $4, $5, $6, $5, $7)
+							RETURNING id`,
+							[a.sellerId, a.title, a.description, a.category, a.startPrice, a.minIncrement, a.endsAt],
+						);
+						return res.rows[0]!.id;
+					} catch (err) {
+						// Signed token, deleted user: the seller foreign key rejects the row (see db/userFk.ts).
+						rethrowUserFkViolation(err);
+					}
 				},
 				async insertImages(auctionId, images) {
 					// One statement for all rows, however many images there are.

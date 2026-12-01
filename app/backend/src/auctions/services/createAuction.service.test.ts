@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAuction } from './createAuction.service';
 import type { CreateAuctionInput } from './createAuction.service';
 import { FakeCreateStack } from '../fakes';
+import { UserNotFoundError } from '../../errors';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const ENDS = new Date('2026-12-01T13:00:00.000Z'); // exactly one hour after NOW
@@ -65,6 +66,19 @@ describe('createAuction: normal create', () => {
 		await b.run();
 		const names = [...a.stack.files.keys(), ...b.stack.files.keys()];
 		expect(new Set(names).size).toBe(4);
+	});
+});
+
+describe('createAuction: seller no longer exists', () => {
+	it('rethrows UserNotFoundError (the app answers 401, not 500) and still leaves nothing behind', async () => {
+		const { stack, run } = setup();
+		stack.failAt = 'insertAuction';
+		stack.failError = new UserNotFoundError();
+		const err = await run().catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(UserNotFoundError);
+		expect(stack.calls).toContain('rollback');
+		expect(stack.rows).toHaveLength(0);
+		expect(stack.files.size).toBe(0);
 	});
 });
 
