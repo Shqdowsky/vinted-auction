@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Category } from '@auction/shared';
-import type { AuctionWriter, DetailRow, EndJobScheduler, FileStore, LiveAuction, LiveWriter } from './types';
+import type { AuctionWriter, DetailRow, EndJobScheduler, FileStore, LiveAuction, LiveWriter } from '../types';
 
 export interface CreateAuctionInput {
 	sellerId: number;

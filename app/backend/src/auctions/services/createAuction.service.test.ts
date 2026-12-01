@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAuction } from './createAuction';
-import type { CreateAuctionInput } from './createAuction';
-import { FakeCreateStack } from './fakes';
+import { createAuction } from './createAuction.service';
+import type { CreateAuctionInput } from './createAuction.service';
+import { FakeCreateStack } from '../fakes';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const ENDS = new Date('2026-12-01T13:00:00.000Z'); // exactly one hour after NOW

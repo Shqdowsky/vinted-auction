@@ -1,10 +1,10 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_IMAGE_BYTES } from '@auction/shared';
-import { createApp } from '../app';
-import { signToken } from '../auth/token';
-import { createCreateAuctionRouter } from './createRoutes';
-import { FakeCreateStack } from './fakes';
+import { createApp } from '../../app';
+import { signToken } from '../../auth/token';
+import { createAuctionsRouter } from './auctions.routes';
+import { FakeAuctionRepo, FakeCreateStack, FakeLiveStore } from '../fakes';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const SECRET = 'test-secret';
@@ -37,10 +37,15 @@ function setup() {
 		routes: [
 			[
 				'/auctions',
-				createCreateAuctionRouter({
-					jwtSecret: SECRET,
-					minAuctionSeconds: MIN_SECONDS,
-					creator: { writer: stack, live: stack, jobs: stack, files: stack, now: () => NOW },
+				createAuctionsRouter({
+					repo: new FakeAuctionRepo(),
+					live: new FakeLiveStore(),
+					now: () => NOW,
+					create: {
+						jwtSecret: SECRET,
+						minAuctionSeconds: MIN_SECONDS,
+						creator: { writer: stack, live: stack, jobs: stack, files: stack, now: () => NOW },
+					},
 				}),
 			],
 		],
@@ -273,10 +278,15 @@ describe('POST /auctions: field validation', () => {
 			routes: [
 				[
 					'/auctions',
-					createCreateAuctionRouter({
-						jwtSecret: SECRET,
-						minAuctionSeconds: 5,
-						creator: { writer: stack, live: stack, jobs: stack, files: stack, now: () => NOW },
+					createAuctionsRouter({
+						repo: new FakeAuctionRepo(),
+						live: new FakeLiveStore(),
+						now: () => NOW,
+						create: {
+							jwtSecret: SECRET,
+							minAuctionSeconds: 5,
+							creator: { writer: stack, live: stack, jobs: stack, files: stack, now: () => NOW },
+						},
 					}),
 				],
 			],

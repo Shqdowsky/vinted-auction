@@ -17,10 +17,10 @@ import { createPool } from '../config/pg';
 import { createRedis } from '../config/redis';
 import { END_QUEUE, auctionKey, endJobId } from '../db/jobs';
 import { createBullEndJobs, createDiskFileStore, createPgAuctionWriter, createRedisLiveWriter } from './createAdapters';
-import { createCreateAuctionRouter } from './createRoutes';
 import { createRedisLiveStore } from './liveStore';
+import { FakeLiveStore } from './fakes';
 import { createPgAuctionRepo } from './pgRepo';
-import { createAuctionsRouter } from './routes';
+import { createAuctionsRouter } from './routes/auctions.routes';
 import type { AuctionWriter, EndJobScheduler, FileStore, LiveWriter } from './types';
 
 let config: Config | undefined;
@@ -71,15 +71,19 @@ describe.skipIf(!config)('create auction against the real test database', () => 
 			routes: [
 				[
 					'/auctions',
-					createCreateAuctionRouter({
-						jwtSecret: SECRET,
-						minAuctionSeconds: 300,
-						creator: {
-							writer: over.writer ?? createPgAuctionWriter(pool),
-							live: over.live ?? fakeLive,
-							jobs: over.jobs ?? fakeJobs,
-							files: over.files ?? createDiskFileStore(uploadsDir),
-							now: () => new Date(),
+					createAuctionsRouter({
+						repo: createPgAuctionRepo(pool),
+						live: new FakeLiveStore(), // only the read routes use it, and this app never serves them
+						create: {
+							jwtSecret: SECRET,
+							minAuctionSeconds: 300,
+							creator: {
+								writer: over.writer ?? createPgAuctionWriter(pool),
+								live: over.live ?? fakeLive,
+								jobs: over.jobs ?? fakeJobs,
+								files: over.files ?? createDiskFileStore(uploadsDir),
+								now: () => new Date(),
+							},
 						},
 					}),
 				],

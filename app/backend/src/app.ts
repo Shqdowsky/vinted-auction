@@ -3,8 +3,8 @@ import express from 'express';
 import type { ErrorRequestHandler, RequestHandler, Router } from 'express';
 import type { ErrorBody } from '@auction/shared';
 import { HttpError } from './errors';
-import { createHealthRouter } from './routes/health';
-import type { HealthCheck } from './routes/health';
+import { createHealthRouter } from './health/routes/health.routes';
+import type { HealthCheck } from './health/services/health.service';
 
 export interface AppDeps {
 	corsOrigin: string;

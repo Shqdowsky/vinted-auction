@@ -2,17 +2,16 @@ import path from 'node:path';
 import { Queue } from 'bullmq';
 import { createApp } from './app';
 import { createBullEndJobs, createDiskFileStore, createPgAuctionWriter, createRedisLiveWriter } from './auctions/createAdapters';
-import { createCreateAuctionRouter } from './auctions/createRoutes';
-import { createAuctionsRouter } from './auctions/routes';
+import { createAuctionsRouter } from './auctions/routes/auctions.routes';
 import { createPgAuctionRepo } from './auctions/pgRepo';
 import { createRedisLiveStore } from './auctions/liveStore';
-import { createAuthRouter } from './auth/routes';
+import { createAuthRouter } from './auth/routes/auth.routes';
 import { createPgUserRepo } from './auth/userRepo';
 import { getConfig } from './config';
 import { createPool } from './config/pg';
 import { createRedis } from './config/redis';
 import { END_QUEUE } from './db/jobs';
-import { createHealthCheck } from './health';
+import { createHealthCheck } from './health/services/health.service';
 
 const config = getConfig(); // throws a clear message when a required variable is missing
 const pool = createPool(config);
@@ -26,18 +25,21 @@ const app = createApp({
 	health: createHealthCheck(pool, redis),
 	routes: [
 		['/auth', createAuthRouter({ repo: createPgUserRepo(pool), jwtSecret: config.jwtSecret })],
-		['/auctions', createAuctionsRouter({ repo: createPgAuctionRepo(pool), live: createRedisLiveStore(redis) })],
 		[
 			'/auctions',
-			createCreateAuctionRouter({
-				jwtSecret: config.jwtSecret,
-				minAuctionSeconds: config.minAuctionSeconds,
-				creator: {
-					writer: createPgAuctionWriter(pool),
-					live: createRedisLiveWriter(redis),
-					jobs: createBullEndJobs(endQueue),
-					files: createDiskFileStore(uploadsDir),
-					now: () => new Date(),
+			createAuctionsRouter({
+				repo: createPgAuctionRepo(pool),
+				live: createRedisLiveStore(redis),
+				create: {
+					jwtSecret: config.jwtSecret,
+					minAuctionSeconds: config.minAuctionSeconds,
+					creator: {
+						writer: createPgAuctionWriter(pool),
+						live: createRedisLiveWriter(redis),
+						jobs: createBullEndJobs(endQueue),
+						files: createDiskFileStore(uploadsDir),
+						now: () => new Date(),
+					},
 				},
 			}),
 		],
