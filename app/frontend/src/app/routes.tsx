@@ -5,11 +5,11 @@ import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { AuctionPage } from '../pages/AuctionPage';
 import { AuctionsPage } from '../pages/AuctionsPage';
+import { SellPage } from '../pages/SellPage';
 import {
 	HomePage,
 	MyAuctionsPage,
 	MyBidsPage,
-	SellPage,
 	UserPage,
 } from '../pages/pages';
 
