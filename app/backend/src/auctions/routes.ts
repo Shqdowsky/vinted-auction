@@ -75,7 +75,7 @@ function toSummary(row: SummaryRow, live: LiveAuction | undefined): AuctionSumma
 	};
 }
 
-function toDetail(row: DetailRow, live: LiveAuction | undefined, serverTime: Date): AuctionDetail {
+export function toDetail(row: DetailRow, live: LiveAuction | undefined, serverTime: Date): AuctionDetail {
 	let currentPrice = row.currentPrice;
 	let bidCount = row.bidCount;
 	let endsAt = row.endsAt;

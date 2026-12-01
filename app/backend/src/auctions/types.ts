@@ -82,3 +82,48 @@ export interface LiveStore {
 	/** One round trip for all ids. Ids without a usable hash are absent from the map. Never throws. */
 	getMany(ids: number[]): Promise<Map<number, LiveAuction>>;
 }
+
+/** Everything POST /auctions inserts into `auctions` (current_price = start_price, status = active are implied). */
+export interface NewAuction {
+	sellerId: number;
+	title: string;
+	description: string;
+	category: Category;
+	startPrice: number;
+	minIncrement: number;
+	endsAt: Date;
+}
+
+/** One open Postgres transaction for a create. */
+export interface CreateTx {
+	insertAuction(a: NewAuction): Promise<number>;
+	insertImages(auctionId: number, images: Array<{ url: string; position: number }>): Promise<void>;
+	/** Reads the new auction back inside the transaction, so the 201 body is built before commit. */
+	findDetail(auctionId: number): Promise<DetailRow | null>;
+	commit(): Promise<void>;
+	/** Must also release the connection. Safe to call after a failed commit. */
+	rollback(): Promise<void>;
+}
+
+export interface AuctionWriter {
+	begin(): Promise<CreateTx>;
+}
+
+/** Redis hash `auction:{id}` of a new auction. All values are strings, as Redis stores them. */
+export interface LiveWriter {
+	create(auctionId: number, fields: Record<string, string>): Promise<void>;
+	removeHash(auctionId: number): Promise<void>;
+}
+
+/** BullMQ delayed job `end-auction-{id}`. */
+export interface EndJobScheduler {
+	schedule(auctionId: number, delayMs: number): Promise<void>;
+	removeJob(auctionId: number): Promise<void>;
+}
+
+/** Upload folder. `name` is always server-generated. */
+export interface FileStore {
+	save(name: string, data: Buffer): Promise<void>;
+	/** Missing files are not an error. */
+	removeFiles(names: string[]): Promise<void>;
+}
