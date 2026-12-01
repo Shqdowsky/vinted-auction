@@ -120,3 +120,22 @@ export interface AuctionListQuery {
 	sort?: AuctionSort;
 	page?: number;
 }
+
+/**
+ * Text fields of POST /auctions (multipart/form-data). On the wire every value is a string:
+ * `startPrice` and `minIncrement` are integer cents written as digits. Files go in `images[]`.
+ */
+export interface CreateAuctionFields {
+	title: string;
+	description: string;
+	category: Category;
+	startPrice: number;
+	minIncrement: number;
+	/** ISO 8601 UTC. */
+	endsAt: string;
+}
+
+/** 201 from POST /auctions. */
+export interface CreateAuctionResponse {
+	auction: AuctionDetail;
+}
