@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ANTI_SNIPING_SECONDS,
+	AUCTION_ROOM_PREFIX,
 	BID_RATE_LIMIT,
+	MAX_BID_AMOUNT,
+	MAX_ROOMS_PER_SOCKET,
+	SOCKET_EVENTS,
+	TIME_SYNC_INTERVAL_SECONDS,
+	USER_ROOM_PREFIX,
 	BID_RATE_WINDOW_SECONDS,
 	ALLOWED_IMAGE_MIME_TYPES,
 	AUCTION_SORTS,
@@ -31,6 +37,18 @@ import type {
 	AuctionSummary,
 	AuthResponse,
 	Bid,
+	BidNewPayload,
+	BidOutbidPayload,
+	BidTooLowDetails,
+	JoinAck,
+	LeaveAck,
+	AuctionEndedPayload,
+	Notification,
+	NotificationNewPayload,
+	PlaceBidRequest,
+	PlaceBidResponse,
+	RateLimitedDetails,
+	TimeSyncPayload,
 	ErrorBody,
 	LoginRequest,
 	Paged,
@@ -44,10 +62,10 @@ describe('@auction/shared constants', () => {
 		expect([...CATEGORIES]).toEqual(['women', 'men', 'kids', 'home', 'electronics', 'hobbies', 'sports']);
 	});
 
-	it('uses page size 20, 120s anti-sniping and 5 bids per 60s', () => {
+	it('uses page size 20, 120s anti-sniping and 6 bids per 60s (CEO decision, Phase 4)', () => {
 		expect(PAGE_SIZE).toBe(20);
 		expect(ANTI_SNIPING_SECONDS).toBe(120);
-		expect(BID_RATE_LIMIT).toBe(5);
+		expect(BID_RATE_LIMIT).toBe(6);
 		expect(BID_RATE_WINDOW_SECONDS).toBe(60);
 	});
 });
@@ -161,5 +179,62 @@ describe('@auction/shared create-auction limits', () => {
 		};
 		const res: Partial<CreateAuctionResponse> = {};
 		expect([fields, res].length).toBe(2);
+	});
+});
+
+describe('@auction/shared bidding and Socket.IO (api.md sections 3 and 7)', () => {
+	it('has the live-bidding limits', () => {
+		expect(MAX_ROOMS_PER_SOCKET).toBe(50);
+		expect(TIME_SYNC_INTERVAL_SECONDS).toBe(30);
+		expect(MAX_BID_AMOUNT).toBe(2_147_483_647); // int32 max: the Postgres column is integer
+	});
+
+	it('names every Socket.IO event and room prefix from api.md', () => {
+		expect(SOCKET_EVENTS).toEqual({
+			auctionJoin: 'auction:join',
+			auctionLeave: 'auction:leave',
+			timeSync: 'time:sync',
+			bidNew: 'bid:new',
+			auctionEnded: 'auction:ended',
+			bidOutbid: 'bid:outbid',
+			notificationNew: 'notification:new',
+		});
+		expect(AUCTION_ROOM_PREFIX).toBe('auction:');
+		expect(USER_ROOM_PREFIX).toBe('user:');
+	});
+
+	it('covers every bid error with an existing error code', () => {
+		for (const code of ['bid_too_low', 'own_auction', 'auction_ended', 'already_leading', 'rate_limited', 'too_many_rooms']) {
+			expect(ERROR_CODES).toContain(code);
+		}
+	});
+
+	it('compiles the bid request, response, error details and socket payloads', () => {
+		const bidder: User = { id: 2, name: 'Bo', avatar: null };
+		const req: PlaceBidRequest = { amount: 700 };
+		const res: PlaceBidResponse = {
+			bid: { id: 1, auctionId: 1, amount: 700, createdAt: '2026-11-27T14:00:00.000Z', user: bidder },
+			auction: { currentPrice: 700, bidCount: 1, endsAt: '2026-11-27T14:00:00.000Z', leaderId: 2 },
+			extended: false,
+		};
+		const low: BidTooLowDetails = { minAmount: 750 };
+		const limited: RateLimitedDetails = { retryAfterSeconds: 10 };
+		const join: JoinAck = { ok: true, serverTime: '2026-11-27T14:00:00.000Z' };
+		const joinFail: JoinAck = { ok: false, error: 'too_many_rooms' };
+		const leave: LeaveAck = { ok: true };
+		const sync: TimeSyncPayload = { serverTime: '2026-11-27T14:00:00.000Z' };
+		const bidNew: BidNewPayload = { auctionId: 1, amount: 700, bidder, bidCount: 1, endsAt: sync.serverTime };
+		const outbid: BidOutbidPayload = { auctionId: 1, title: 'Jacket', amount: 700, bidder };
+		const ended: AuctionEndedPayload = { auctionId: 1, winner: null, finalPrice: null, status: 'unsold' };
+		const note: Notification = {
+			id: 1,
+			type: 'outbid',
+			auctionId: 1,
+			read: false,
+			createdAt: sync.serverTime,
+			auction: { id: 1, title: 'Jacket', image: null },
+		};
+		const notify: NotificationNewPayload = { notification: note, unreadCount: 1 };
+		expect([req, res, low, limited, join, joinFail, leave, bidNew, outbid, ended, notify].length).toBe(11);
 	});
 });

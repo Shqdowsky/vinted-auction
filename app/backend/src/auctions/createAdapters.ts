@@ -1,13 +1,10 @@
-// Real Postgres / Redis / BullMQ / disk implementations of the create-auction ports (see types.ts).
+// Real Postgres and disk implementations of the create-auction ports (see types.ts); the Redis ones are in redis/auctions/.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Queue } from 'bullmq';
-import type { Redis } from 'ioredis';
 import type { Pool, PoolClient } from 'pg';
-import { auctionKey, endJobId } from '../db/jobs';
 import { queryDetail } from './pgRepo';
 import { rethrowUserFkViolation } from '../db/userFk';
-import type { AuctionWriter, EndJobScheduler, FileStore, LiveWriter } from './types';
+import type { AuctionWriter, FileStore } from './types';
 
 export function createPgAuctionWriter(pool: Pool): AuctionWriter {
 	return {
@@ -69,30 +66,6 @@ export function createPgAuctionWriter(pool: Pool): AuctionWriter {
 					}
 				},
 			};
-		},
-	};
-}
-
-export function createRedisLiveWriter(redis: Redis): LiveWriter {
-	return {
-		async create(auctionId, fields) {
-			// HSET with several fields is one atomic command: readers never see a half-written hash.
-			await redis.hset(auctionKey(auctionId), fields);
-		},
-		async removeHash(auctionId) {
-			await redis.del(auctionKey(auctionId));
-		},
-	};
-}
-
-export function createBullEndJobs(queue: Queue): EndJobScheduler {
-	return {
-		async schedule(auctionId, delayMs) {
-			// Same name, id format and options as the seed, so the worker (later phase) sees one kind of job.
-			await queue.add('end-auction', { auctionId }, { jobId: endJobId(auctionId), delay: delayMs, removeOnComplete: true });
-		},
-		async removeJob(auctionId) {
-			await queue.remove(endJobId(auctionId));
 		},
 	};
 }

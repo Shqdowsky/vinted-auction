@@ -8,7 +8,7 @@ import type {
 	LiveAuction,
 	LiveStore,
 	SummaryRow,
-} from './types';
+} from '../types';
 
 export const seller = { id: 7, name: 'Sella', avatar: null };
 

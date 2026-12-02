@@ -1,8 +1,8 @@
 import { AUCTION_STATUSES } from '@auction/shared';
 import type { AuctionStatus } from '@auction/shared';
 import type { Redis } from 'ioredis';
-import { auctionKey } from '../db/jobs';
-import type { LiveAuction, LiveStore } from './types';
+import { auctionKey } from '../keys';
+import type { LiveAuction, LiveStore } from '../../auctions/types';
 
 /** Parses a non-negative integer hash field, or undefined when absent or garbled. */
 function int(v: string | undefined): number | undefined {

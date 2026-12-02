@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAuction } from './createAuction.service';
 import type { CreateAuctionInput } from './createAuction.service';
-import { FakeCreateStack } from '../fakes';
+import { FakeCreateStack } from '../tests/fakes';
 import { UserNotFoundError } from '../../errors';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');

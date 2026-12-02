@@ -139,3 +139,85 @@ export interface CreateAuctionFields {
 export interface CreateAuctionResponse {
 	auction: AuctionDetail;
 }
+
+/** Body of POST /auctions/:id/bids. `amount` is integer cents, 1..MAX_BID_AMOUNT. */
+export interface PlaceBidRequest {
+	amount: number;
+}
+
+/** 201 from POST /auctions/:id/bids. `endsAt` is already extended when `extended` is true. */
+export interface PlaceBidResponse {
+	bid: Bid;
+	auction: { currentPrice: number; bidCount: number; endsAt: string; leaderId: number };
+	extended: boolean;
+}
+
+/** `details` of 400 bid_too_low. */
+export interface BidTooLowDetails {
+	minAmount: number;
+}
+
+/** `details` of 429 rate_limited. */
+export interface RateLimitedDetails {
+	retryAfterSeconds: number;
+}
+
+export type NotificationType = 'outbid' | 'won' | 'sold' | 'unsold';
+
+export interface Notification {
+	id: number;
+	type: NotificationType;
+	auctionId: number;
+	read: boolean;
+	createdAt: string;
+	auction: { id: number; title: string; image: string | null };
+}
+
+// Socket.IO payloads (api.md section 7). Names are in SOCKET_EVENTS.
+
+/** Client -> server, for auction:join and auction:leave. */
+export interface AuctionRoomRequest {
+	auctionId: number;
+}
+
+/** Ack of auction:join. `error` is `not_found`, `too_many_rooms` or `validation_error`. */
+export type JoinAck = { ok: true; serverTime: string } | { ok: false; error: ErrorCode };
+
+/** Ack of auction:leave. A malformed payload gets `{ ok: false, error: 'validation_error' }`. */
+export type LeaveAck = { ok: true } | { ok: false; error: ErrorCode };
+
+/** `time:sync`, ISO. */
+export interface TimeSyncPayload {
+	serverTime: string;
+}
+
+/** `bid:new`, to room `auction:{id}`. `endsAt` is authoritative (anti-sniping already applied). */
+export interface BidNewPayload {
+	auctionId: number;
+	amount: number;
+	bidder: User;
+	bidCount: number;
+	endsAt: string;
+}
+
+/** `bid:outbid`, to room `user:{previousLeaderId}`. */
+export interface BidOutbidPayload {
+	auctionId: number;
+	title: string;
+	amount: number;
+	bidder: User;
+}
+
+/** `auction:ended`, to room `auction:{id}` (emitted from Phase 5). */
+export interface AuctionEndedPayload {
+	auctionId: number;
+	winner: User | null;
+	finalPrice: number | null;
+	status: 'ended' | 'unsold';
+}
+
+/** `notification:new`, to room `user:{id}` (emitted from Phase 5). */
+export interface NotificationNewPayload {
+	notification: Notification;
+	unreadCount: number;
+}

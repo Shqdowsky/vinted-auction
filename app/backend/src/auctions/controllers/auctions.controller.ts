@@ -18,7 +18,7 @@ import {
 } from '@auction/shared';
 import type { AuctionDetailResponse, CreateAuctionResponse } from '@auction/shared';
 import { HttpError } from '../../errors';
-import { parseOrThrow } from '../../validation';
+import { parseAuctionId, parseOrThrow } from '../../validation';
 import type { AuctionsService } from '../services/auctions.service';
 import { toDetail } from '../services/auctions.service';
 import type { CreateAuctionDeps } from '../services/createAuction.service';
@@ -64,12 +64,7 @@ const listQuerySchema = z
 const pageQuerySchema = z.object({ page: page.default(1) });
 
 /** Positive int32 or a 404: a non-numeric id can never exist. */
-function parseId(raw: string): number {
-	if (!/^\d+$/.test(raw)) throw new HttpError(404, 'not_found', 'Auction not found');
-	const id = Number(raw);
-	if (id < 1 || id > INT32_MAX) throw new HttpError(404, 'not_found', 'Auction not found');
-	return id;
-}
+const parseId = parseAuctionId;
 
 // Date and time with an explicit zone; a bare date or an epoch number is ambiguous and is rejected.
 const ISO_DATETIME = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;

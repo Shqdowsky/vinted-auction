@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_IMAGE_BYTES } from '@auction/shared';
 import { createApp } from '../../app';
 import { signToken } from '../../auth/token';
-import { createAuctionsRouter } from './auctions.routes';
-import { FakeAuctionRepo, FakeCreateStack, FakeLiveStore } from '../fakes';
+import { createAuctionsRouter } from '../routes/auctions.routes';
+import { FakeAuctionRepo, FakeCreateStack, FakeLiveStore } from './fakes';
 import { UserNotFoundError } from '../../errors';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');

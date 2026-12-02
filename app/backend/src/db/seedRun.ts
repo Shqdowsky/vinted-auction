@@ -5,7 +5,7 @@ import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import type { Category } from '@auction/shared';
-import { END_QUEUE, auctionKey, endJobId } from './jobs';
+import { END_QUEUE, auctionKey, endJobId } from '../redis/keys';
 import { solidPng } from './png';
 import { generateSeed } from './seedData';
 
