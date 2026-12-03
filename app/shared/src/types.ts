@@ -173,6 +173,22 @@ export interface Notification {
 	auction: { id: number; title: string; image: string | null };
 }
 
+/** 200 from GET /notifications. `items` are newest first; `unreadCount` covers all pages. */
+export interface NotificationListResponse extends Paged<Notification> {
+	unreadCount: number;
+}
+
+/** 200 from POST /notifications/:id/read. */
+export interface MarkNotificationReadResponse {
+	notification: Notification;
+	unreadCount: number;
+}
+
+/** 200 from POST /notifications/read-all. */
+export interface ReadAllNotificationsResponse {
+	unreadCount: 0;
+}
+
 // Socket.IO payloads (api.md section 7). Names are in SOCKET_EVENTS.
 
 /** Client -> server, for auction:join and auction:leave. */

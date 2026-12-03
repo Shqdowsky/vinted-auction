@@ -174,7 +174,7 @@ describe('POST /auctions/:id/bids: success', () => {
 		const { post, scripts, log } = setup();
 		scripts.outcome = successOutcome({ previousLeaderId: 8 });
 		await post({ amount: 700 });
-		expect(log).toEqual(['limiter', 'placeBid', 'record', 'emit:bid:new', 'emit:bid:outbid']);
+		expect(log).toEqual(['limiter', 'placeBid', 'record', 'emit:bid:new', 'emit:bid:outbid', 'push:outbid']);
 	});
 });
 

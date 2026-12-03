@@ -1,5 +1,6 @@
 import type { PlaceBidResponse } from '@auction/shared';
 import { HttpError, UserNotFoundError } from '../../errors';
+import type { NotificationPusher } from '../../notifications/types';
 import type { BidRateLimiter, BidScripts, BidStore, LiveEvents, LiveSnapshot, RecordedBid } from '../types';
 
 export interface BidsServiceDeps {
@@ -7,6 +8,7 @@ export interface BidsServiceDeps {
 	limiter: BidRateLimiter;
 	store: BidStore;
 	events: LiveEvents;
+	notifier: NotificationPusher;
 }
 
 export interface PlaceBidInput {
@@ -19,12 +21,12 @@ export interface BidsService {
 	placeBid(input: PlaceBidInput): Promise<PlaceBidResponse>;
 }
 
-export function createBidsService({ scripts, limiter, store, events }: BidsServiceDeps): BidsService {
+export function createBidsService({ scripts, limiter, store, events, notifier }: BidsServiceDeps): BidsService {
 	/**
 	 * Redis already accepted the bid, so Postgres must follow. One retry covers a dropped connection; a second
 	 * failure means we cannot honour the bid, so Redis is rolled back (see `undoRedis`) and the error goes up.
 	 */
-	async function recordWithRetry(input: PlaceBidInput & { endsAt: Date }): Promise<RecordedBid> {
+	async function recordWithRetry(input: Parameters<BidStore['record']>[0]): Promise<RecordedBid> {
 		try {
 			return await store.record(input);
 		} catch (err) {
@@ -88,27 +90,35 @@ export function createBidsService({ scripts, limiter, store, events }: BidsServi
 
 			const { current, previous, extended } = outcome;
 			const endsAt = new Date(current.endsAt);
+			// The leader this bid replaces, as Lua saw it; nobody on a first bid, and never the bidder.
+			const outbidUserId = previous.leaderId !== userId ? previous.leaderId : null;
 
 			let recorded: RecordedBid;
 			try {
 				// shortcut: bid ids can be out of amount order when two bids commit in the same instant; the price is
 				// guarded, the history is not, revisit if it ever shows.
-				recorded = await recordWithRetry({ auctionId, userId, amount, endsAt });
+				recorded = await recordWithRetry({ auctionId, userId, amount, endsAt, outbidUserId });
 			} catch (err) {
 				await undoRedis(auctionId, current, previous);
 				throw err; // UserNotFoundError becomes 401 in app.ts, anything else a generic 500 without internals
 			}
 
 			// Only now, after the commit: nobody may see a bid that the database does not have.
-			// TODO(B5.2): reschedule the BullMQ end job when `extended` is true (Phase 5, not done here).
 			emitSafely('bid:new', () =>
 				events.bidNew(auctionId, { auctionId, amount, bidder: recorded.bidder, bidCount: current.bidCount, endsAt: endsAt.toISOString() }),
 			);
-			if (previous.leaderId !== null && previous.leaderId !== userId) {
-				const outbidUserId = previous.leaderId;
+			if (outbidUserId !== null) {
 				emitSafely('bid:outbid', () =>
 					events.bidOutbid(outbidUserId, { auctionId, title: recorded.auctionTitle, amount, bidder: recorded.bidder }),
 				);
+			}
+			if (recorded.outbid) {
+				try {
+					await notifier.push(recorded.outbid);
+				} catch (err) {
+					// The row is saved; the user still sees it on the next GET /notifications.
+					console.error('emit notification:new failed:', err);
+				}
 			}
 
 			return {

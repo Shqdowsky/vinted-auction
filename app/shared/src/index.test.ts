@@ -43,6 +43,9 @@ import type {
 	JoinAck,
 	LeaveAck,
 	AuctionEndedPayload,
+	MarkNotificationReadResponse,
+	NotificationListResponse,
+	ReadAllNotificationsResponse,
 	Notification,
 	NotificationNewPayload,
 	PlaceBidRequest,
@@ -236,5 +239,36 @@ describe('@auction/shared bidding and Socket.IO (api.md sections 3 and 7)', () =
 		};
 		const notify: NotificationNewPayload = { notification: note, unreadCount: 1 };
 		expect([req, res, low, limited, join, joinFail, leave, bidNew, outbid, ended, notify].length).toBe(11);
+	});
+});
+
+describe('@auction/shared notification endpoints (api.md section 6)', () => {
+	const note: Notification = {
+		id: 1,
+		type: 'won',
+		auctionId: 3,
+		read: false,
+		createdAt: '2026-11-27T14:00:00.000Z',
+		auction: { id: 3, title: 'Jacket', image: null },
+	};
+
+	it('GET /notifications is a paged list with unreadCount', () => {
+		const list: NotificationListResponse = { items: [note], page: 1, pageSize: 20, total: 1, unreadCount: 1 };
+		const paged: Paged<Notification> = list;
+		// @ts-expect-error unreadCount is required
+		const incomplete: NotificationListResponse = { items: [], page: 1, pageSize: 20, total: 0 };
+		expect([paged, incomplete].length).toBe(2);
+	});
+
+	it('mark-read returns the notification and the new unreadCount', () => {
+		const res: MarkNotificationReadResponse = { notification: { ...note, read: true }, unreadCount: 0 };
+		expect(res.notification.read).toBe(true);
+	});
+
+	it('read-all always answers unreadCount 0', () => {
+		const res: ReadAllNotificationsResponse = { unreadCount: 0 };
+		// @ts-expect-error api.md fixes the value at 0
+		const wrong: ReadAllNotificationsResponse = { unreadCount: 1 };
+		expect([res, wrong].length).toBe(2);
 	});
 });

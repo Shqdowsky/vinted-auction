@@ -14,11 +14,10 @@ import {
 	MIN_INCREMENT,
 	MIN_START_PRICE,
 	MIN_TITLE_LENGTH,
-	PAGE_SIZE,
 } from '@auction/shared';
 import type { AuctionDetailResponse, CreateAuctionResponse } from '@auction/shared';
 import { HttpError } from '../../errors';
-import { parseAuctionId, parseOrThrow } from '../../validation';
+import { pageParam, parseAuctionId, parseOrThrow } from '../../validation';
 import type { AuctionsService } from '../services/auctions.service';
 import { toDetail } from '../services/auctions.service';
 import type { CreateAuctionDeps } from '../services/createAuction.service';
@@ -36,8 +35,6 @@ const uint = (max: number) =>
 		.transform(Number)
 		.pipe(z.number().max(max, 'too large'));
 
-const page = uint(Number.MAX_SAFE_INTEGER / PAGE_SIZE).pipe(z.number().min(1, 'must be >= 1'));
-
 const listQuerySchema = z
 	.object({
 		category: z.enum(CATEGORIES).optional(),
@@ -53,7 +50,7 @@ const listQuerySchema = z
 		minPrice: uint(INT32_MAX).optional(),
 		maxPrice: uint(INT32_MAX).optional(),
 		sort: z.enum(AUCTION_SORTS).default(DEFAULT_AUCTION_SORT),
-		page: page.default(1),
+		page: pageParam.default(1),
 	})
 	.superRefine((v, ctx) => {
 		if (v.minPrice !== undefined && v.maxPrice !== undefined && v.minPrice > v.maxPrice) {
@@ -61,7 +58,7 @@ const listQuerySchema = z
 		}
 	});
 
-const pageQuerySchema = z.object({ page: page.default(1) });
+const pageQuerySchema = z.object({ page: pageParam.default(1) });
 
 /** Positive int32 or a 404: a non-numeric id can never exist. */
 const parseId = parseAuctionId;

@@ -1,4 +1,5 @@
 import type { BidNewPayload, BidOutbidPayload, User } from '@auction/shared';
+import type { NotificationRow } from '../notifications/types';
 
 /** The four live values of an auction that a bid changes. `endsAt` is epoch milliseconds (the Redis hash format). */
 export interface LiveSnapshot {
@@ -40,14 +41,17 @@ export interface RecordedBid {
 	createdAt: Date;
 	auctionTitle: string;
 	bidder: User;
+	/** The saved `outbid` notification, or null when nobody was to be told. */
+	outbid: NotificationRow | null;
 }
 
 export interface BidStore {
 	/**
-	 * One transaction: insert the bid and move the auction row forward (never backwards).
+	 * One transaction: move the auction row forward (never backwards), insert the bid and, for `outbidUserId`,
+	 * the `outbid` notification. Refused (plain error) unless the auction row is still `active`.
 	 * Throws UserNotFoundError when the bidder no longer exists.
 	 */
-	record(input: { auctionId: number; userId: number; amount: number; endsAt: Date }): Promise<RecordedBid>;
+	record(input: { auctionId: number; userId: number; amount: number; endsAt: Date; outbidUserId: number | null }): Promise<RecordedBid>;
 	/** Used only when the Redis hash is missing. */
 	auctionExists(auctionId: number): Promise<boolean>;
 }
