@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { useAppSelector } from '../app/hooks';
+import { useAppSelector } from '../hooks/redux';
 
 export function RequireAuth() {
 	const token = useAppSelector((s) => s.auth.token);

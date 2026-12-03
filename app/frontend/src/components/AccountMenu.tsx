@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { UserSelf } from '@auction/shared';
-import { useAppDispatch } from '../app/hooks';
+import { useAppDispatch } from '../hooks/redux';
 import { loggedOut } from '../features/auth/authSlice';
-import { useDismiss } from './useDismiss';
+import { useDismiss } from '../hooks/useDismiss';
 
 export function AccountMenu({ user }: { user: UserSelf }) {
 	const [open, setOpen] = useState(false);

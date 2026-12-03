@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { useAppSelector } from '../app/hooks';
+import { useAppSelector } from '../hooks/redux';
 import { TextField } from '../components/TextField';
 import { parseApiError } from '../lib/apiError';
 import { errorMessage } from '../lib/errorMessages';

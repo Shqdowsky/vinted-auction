@@ -87,3 +87,21 @@ describe('Countdown', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 });
+
+describe('Countdown with a moving end time', () => {
+	it('follows a later endsAt, and starts ticking again if it had reached zero', () => {
+		const store = makeStore();
+		const view = (endsAt: string) => (
+			<Provider store={store}>
+				<Countdown endsAt={endsAt} />
+			</Provider>
+		);
+		const { rerender } = render(view(at(2000)));
+		act(() => void vi.advanceTimersByTime(3000));
+		expect(screen.getByText('Ended')).toBeInTheDocument();
+		rerender(view(at(123_000)));
+		expect(screen.getByText('2m 0s')).toBeInTheDocument();
+		act(() => void vi.advanceTimersByTime(1000));
+		expect(screen.getByText('1m 59s')).toBeInTheDocument();
+	});
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { parseAuctionQuery, withFilters } from '../features/auctions/auctionFilters';
-import { useDebounced } from '../lib/useDebounced';
+import { useDebounced } from '../hooks/useDebounced';
 
 const DEBOUNCE_MS = 400;
 
