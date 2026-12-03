@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { AuctionListQuery } from '@auction/shared';
+import { PAGE_SIZE, type AuctionListQuery } from '@auction/shared';
 import { AuctionCard, AuctionCardSkeleton } from '../components/AuctionCard';
 import { AuctionFilters, hasInvalidPriceRange } from '../components/AuctionFilters';
 import { CATEGORY_LABELS } from '../components/categoryLabels';
 import { Pagination } from '../components/Pagination';
 import { parseAuctionQuery, withFilters } from '../features/auctions/auctionFilters';
 import { useGetAuctionsQuery } from '../features/auctions/auctionsApi';
+import { useLiveRooms } from '../hooks/useLiveRooms';
 import { parseApiError } from '../lib/apiError';
 import { errorMessage } from '../lib/errorMessages';
 
@@ -29,7 +30,10 @@ export function AuctionsPage() {
 	const query = useMemo(() => parseAuctionQuery(params), [params]);
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const priceRangeInvalid = hasInvalidPriceRange(query);
-	const { data, error, isError, isLoading, isFetching, refetch } = useGetAuctionsQuery(query, { skip: priceRangeInvalid });
+	// Refetched on every visit and filter change: bids may have arrived while the rooms were not joined.
+	const { data, error, isError, isLoading, isFetching, refetch } = useGetAuctionsQuery(query, { skip: priceRangeInvalid, refetchOnMountOrArgChange: true });
+	const visible = data && !isError && !priceRangeInvalid ? data.items : [];
+	useLiveRooms(visible.slice(0, PAGE_SIZE).map((a) => a.id));
 
 	const update = (patch: Partial<AuctionListQuery>) => setParams(withFilters(params, patch));
 	const changePage = (page: number) => {

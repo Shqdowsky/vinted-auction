@@ -5,15 +5,15 @@ import 'dotenv/config';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CATEGORIES } from '@auction/shared';
-import { createApp } from '../app';
-import { loadConfig } from '../config/env';
-import type { Config } from '../config/env';
-import { createPool } from '../config/pg';
-import { createRedis } from '../config/redis';
-import { auctionKey } from '../db/jobs';
-import { createRedisLiveStore } from './liveStore';
-import { createPgAuctionRepo } from './pgRepo';
-import { createAuctionsRouter } from './routes/auctions.routes';
+import { createApp } from '../../app';
+import { loadConfig } from '../../config/env';
+import type { Config } from '../../config/env';
+import { createPool } from '../../config/pg';
+import { createRedis } from '../../config/redis';
+import { auctionKey } from '../../redis/keys';
+import { createRedisLiveStore } from '../../redis/auctions/liveStore';
+import { createPgAuctionRepo } from '../pgRepo';
+import { createAuctionsRouter } from '../routes/auctions.routes';
 
 let config: Config | undefined;
 try {

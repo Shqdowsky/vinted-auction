@@ -1,3 +1,4 @@
+import { BID_RATE_LIMIT } from '@auction/shared';
 import { z } from 'zod';
 
 export interface Config {
@@ -21,7 +22,7 @@ const baseSchema = z.object({
 	JWT_SECRET: required,
 	// api.md: dev-only knobs so the tester can create short auctions / hit the limit quickly.
 	MIN_AUCTION_SECONDS: z.coerce.number().int().min(1).default(300),
-	BID_RATE_LIMIT: z.coerce.number().int().min(1).default(5),
+	BID_RATE_LIMIT: z.coerce.number().int().min(1).default(BID_RATE_LIMIT),
 	DATABASE_URL_TEST: z.string().optional(),
 	REDIS_URL_TEST: z.string().optional(),
 });

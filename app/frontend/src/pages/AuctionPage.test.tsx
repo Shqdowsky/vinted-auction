@@ -208,19 +208,15 @@ describe('seller card', () => {
 	});
 });
 
-describe('bid panel (disabled until phase 4)', () => {
-	it('is disabled, shows price and increment, does not compute a minimum bid and makes no calls', async () => {
+describe('bid panel', () => {
+	it('shows the minimum bid and asks anonymous users to log in, without sending anything', async () => {
 		serve();
 		renderPage();
 		const panel = await screen.findByRole('region', { name: 'Place a bid' });
+		expect(within(panel).getByText('Minimum bid: €15.50')).toBeInTheDocument();
+		expect(within(panel).getByRole('link', { name: 'Log in to bid' })).toHaveAttribute('href', '/login');
 		expect(within(panel).getByRole('button', { name: 'Place bid' })).toBeDisabled();
-		expect(within(panel).getByText('€15.00')).toBeInTheDocument();
-		expect(within(panel).getByText('€0.50')).toBeInTheDocument();
-		expect(within(panel).getByText('Bidding opens soon')).toBeInTheDocument();
-		expect(screen.queryByText('€15.50')).toBeNull(); // currentPrice + minIncrement must not be computed on the client
-		await userEvent.click(within(panel).getByRole('button', { name: 'Place bid' }));
 		await waitFor(() => expect(calls).toHaveLength(2));
-		expect(calls.every((c) => c.method === 'GET')).toBe(true);
 		expect(calls.map((c) => c.path).sort()).toEqual(['/auctions/7', '/auctions/7/bids']);
 	});
 });

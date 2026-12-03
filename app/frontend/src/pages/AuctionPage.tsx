@@ -5,8 +5,12 @@ import { BidPanel } from '../components/BidPanel';
 import { CATEGORY_LABELS } from '../components/categoryLabels';
 import { Countdown } from '../components/Countdown';
 import { Gallery } from '../components/Gallery';
+import { LeaderBadge, LiveAnnouncer, TimeExtended } from '../components/LiveStatus';
 import { SellerCard } from '../components/SellerCard';
+import { useAppSelector } from '../hooks/redux';
 import { useGetAuctionQuery } from '../features/auctions/auctionsApi';
+import { selectLiveValues, type LiveValues } from '../features/live/liveSlice';
+import { useLiveRooms } from '../hooks/useLiveRooms';
 import { parseApiError } from '../lib/apiError';
 import { errorMessage } from '../lib/errorMessages';
 import { formatDate, formatMoney } from '../lib/format';
@@ -25,14 +29,16 @@ function NotFound() {
 	);
 }
 
-function AuctionInfo({ auction }: { auction: AuctionDetail }) {
+function AuctionInfo({ auction, values }: { auction: AuctionDetail; values: Pick<LiveValues, 'currentPrice' | 'bidCount' | 'endsAt'> }) {
 	return (
 		<section className="auction-info" aria-label="Auction details">
 			<dl className="facts">
 				<dt>Status</dt>
 				<dd>{STATUS_LABELS[auction.status]}</dd>
 				<dt>Current price</dt>
-				<dd>{formatMoney(auction.currentPrice)}</dd>
+				<dd>{formatMoney(values.currentPrice)}</dd>
+				<dt>Bids</dt>
+				<dd>{values.bidCount}</dd>
 				<dt>Start price</dt>
 				<dd>{formatMoney(auction.startPrice)}</dd>
 				<dt>Minimum increment</dt>
@@ -41,14 +47,14 @@ function AuctionInfo({ auction }: { auction: AuctionDetail }) {
 					<>
 						<dt>Time left</dt>
 						<dd>
-							<Countdown endsAt={auction.endsAt} />
+							<Countdown endsAt={values.endsAt} />
 						</dd>
 						<dt>Ends</dt>
 					</>
 				) : (
 					<dt>Ended on</dt>
 				)}
-				<dd>{formatDate(auction.endsAt)}</dd>
+				<dd>{formatDate(values.endsAt)}</dd>
 				{auction.status === 'ended' && auction.winner && (
 					<>
 						<dt>Winner</dt>
@@ -69,11 +75,42 @@ function AuctionInfo({ auction }: { auction: AuctionDetail }) {
 	);
 }
 
+function AuctionView({ auction }: { auction: AuctionDetail }) {
+	const values = useAppSelector((s) => selectLiveValues(s, auction));
+
+	return (
+		<main className="page container auction">
+			<div className="auction__gallery">
+				<Gallery key={auction.id} images={auction.images} title={auction.title} />
+			</div>
+			<div className="auction__side">
+				<p className="auction__category">{CATEGORY_LABELS[auction.category]}</p>
+				<h1>{auction.title}</h1>
+				<LeaderBadge auctionId={auction.id} leaderId={values.leaderId} />
+				<TimeExtended key={`extended-${auction.id}`} auctionId={auction.id} />
+				<AuctionInfo auction={auction} values={values} />
+				<BidPanel key={`bid-${auction.id}`} auction={auction} />
+				<SellerCard seller={auction.seller} />
+				<LiveAnnouncer key={`announcer-${auction.id}`} auctionId={auction.id} values={values} />
+			</div>
+			<div className="auction__main">
+				<section aria-label="Description">
+					<h2>Description</h2>
+					<p className="auction__description">{auction.description}</p>
+				</section>
+				<BidHistory key={auction.id} auctionId={auction.id} />
+			</div>
+		</main>
+	);
+}
+
 export function AuctionPage() {
 	const { id: rawId } = useParams();
 	const validId = rawId !== undefined && /^[1-9]\d*$/.test(rawId);
 	const id = validId ? Number(rawId) : 0;
-	const { data: auction, error, isError, isLoading, refetch } = useGetAuctionQuery(id, { skip: !validId });
+	// Refetched on every visit: bids may have arrived while the room was not joined.
+	const { data: auction, error, isError, isLoading, refetch } = useGetAuctionQuery(id, { skip: !validId, refetchOnMountOrArgChange: true });
+	useLiveRooms(validId ? [id] : []);
 
 	if (!validId) return <NotFound />;
 	if (isError) {
@@ -98,25 +135,5 @@ export function AuctionPage() {
 		);
 	}
 
-	return (
-		<main className="page container auction">
-			<div className="auction__gallery">
-				<Gallery key={auction.id} images={auction.images} title={auction.title} />
-			</div>
-			<div className="auction__side">
-				<p className="auction__category">{CATEGORY_LABELS[auction.category]}</p>
-				<h1>{auction.title}</h1>
-				<AuctionInfo auction={auction} />
-				<BidPanel auction={auction} />
-				<SellerCard seller={auction.seller} />
-			</div>
-			<div className="auction__main">
-				<section aria-label="Description">
-					<h2>Description</h2>
-					<p className="auction__description">{auction.description}</p>
-				</section>
-				<BidHistory auctionId={auction.id} />
-			</div>
-		</main>
-	);
+	return <AuctionView auction={auction} />;
 }

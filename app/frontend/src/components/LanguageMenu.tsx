@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useDismiss } from './useDismiss';
+import { useDismiss } from '../hooks/useDismiss';
 
 /** UI only: English is the one implemented language, Lithuanian is shown but disabled. */
 export function LanguageMenu() {

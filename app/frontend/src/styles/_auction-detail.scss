@@ -119,6 +119,50 @@
 	}
 }
 
+.leader-badge {
+	align-self: flex-start;
+	margin: 0;
+	padding: 4px 12px;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	font-weight: 600;
+
+	&--winning {
+		color: var(--color-accent-dark);
+	}
+
+	&--outbid {
+		color: var(--color-error);
+	}
+}
+
+// Always in the page (it is a live region): out of the flow while empty, so it does not add a second column gap.
+.time-extended-region:empty {
+	position: absolute;
+}
+
+.time-extended {
+	display: inline-block;
+	padding: 4px 12px;
+	border-radius: var(--radius);
+	background: var(--color-accent);
+	color: #fff;
+	font-weight: 600;
+	animation: time-extended-flash 0.8s ease-in-out 3;
+}
+
+@keyframes time-extended-flash {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.time-extended {
+		animation: none;
+	}
+}
+
 .auction-info__note {
 	color: var(--color-text);
 	font-weight: 600;
@@ -143,6 +187,30 @@
 	p {
 		margin: 0;
 		text-align: center;
+	}
+
+	// `.form` makes the field, hint, error and button a column; the gap is tighter inside the panel.
+	&__form {
+		gap: 8px;
+
+		input:disabled {
+			opacity: 0.6;
+		}
+	}
+
+	p.bid-panel__hint {
+		text-align: left;
+		font-size: 12px;
+	}
+
+	&__status:empty {
+		display: none;
+	}
+
+	&__status,
+	&__blocked {
+		color: var(--color-text);
+		font-weight: 600;
 	}
 }
 

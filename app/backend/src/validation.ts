@@ -12,3 +12,11 @@ export function parseOrThrow<S extends z.ZodType>(schema: S, data: unknown): z.o
 	}
 	throw new HttpError(400, 'validation_error', 'Invalid request', details);
 }
+
+/** `:id` path segment of an auction: digits only and within int32, anything else is simply "no such auction" (404). */
+export function parseAuctionId(raw: string): number {
+	if (!/^\d+$/.test(raw)) throw new HttpError(404, 'not_found', 'Auction not found');
+	const id = Number(raw);
+	if (id < 1 || id > 2_147_483_647) throw new HttpError(404, 'not_found', 'Auction not found');
+	return id;
+}

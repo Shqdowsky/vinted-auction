@@ -1,6 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { CATEGORIES } from '@auction/shared';
-import { useAppSelector } from '../app/hooks';
+import { useAppSelector } from '../hooks/redux';
 import { AccountMenu } from './AccountMenu';
 import { CATEGORY_LABELS } from './categoryLabels';
 import { LanguageMenu } from './LanguageMenu';

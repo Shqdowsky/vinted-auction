@@ -287,7 +287,8 @@ describe('URL is the source of truth', () => {
 		await router.navigate(-1);
 		await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('active'));
 		expect(router.state.location.search).toBe('');
-		expect(requests.map((r) => r.searchParams.get('status'))).toEqual([null, 'ended']); // going back is served from the RTK cache
+		// Shown from the cache at once, and fetched again: bids may have arrived while those rooms were not joined (F4.5).
+		await waitFor(() => expect(requests.map((r) => r.searchParams.get('status'))).toEqual([null, 'ended', null]));
 		await router.navigate(1);
 		await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('ended'));
 		expect(router.state.location.search).toBe('?status=ended');
