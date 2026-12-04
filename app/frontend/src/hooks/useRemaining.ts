@@ -15,7 +15,7 @@ export function useRemaining(endsAt: string): number {
 		if (ended) return;
 		const id = setInterval(() => setTick((t) => t + 1), SECOND);
 		return () => clearInterval(id);
-	}, [ended]);
+	}, [ended, end]);
 
 	return remaining;
 }

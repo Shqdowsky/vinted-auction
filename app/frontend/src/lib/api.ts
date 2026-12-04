@@ -36,7 +36,7 @@ async function storeCredentials(
 export const api = createApi({
 	reducerPath: 'api',
 	baseQuery,
-	tagTypes: ['Me', 'Auction', 'AuctionList', 'Bids'],
+	tagTypes: ['Me', 'Auction', 'AuctionList', 'Bids', 'Notifications'],
 	endpoints: (build) => ({
 		register: build.mutation<AuthResponse, RegisterRequest>({
 			query: (body) => ({ url: '/auth/register', method: 'POST', body }),

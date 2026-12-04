@@ -5,6 +5,7 @@ import { AccountMenu } from './AccountMenu';
 import { CATEGORY_LABELS } from './categoryLabels';
 import { LanguageMenu } from './LanguageMenu';
 import { Logo } from './Logo';
+import { NotificationBell } from './NotificationBell';
 import { SearchBar } from './SearchBar';
 
 // CEO decision: there is no separate "Ending soon" link; "Live auctions" is enough and the sort select reaches ending_soon.
@@ -23,13 +24,7 @@ export function Header() {
 				</nav>
 				<SearchBar />
 				<div className="header__actions">
-					{user && (
-						<button type="button" className="flat-button flat-button--icon" aria-label="Notifications">
-							<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-								<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2 15a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-							</svg>
-						</button>
-					)}
+					{user && <NotificationBell key={user.id} userId={user.id} />}
 					{user ? (
 						<AccountMenu user={user} />
 					) : (

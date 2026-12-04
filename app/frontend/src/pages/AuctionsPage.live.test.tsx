@@ -1,9 +1,11 @@
+import { resolve } from 'node:path';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import * as sass from 'sass';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAGE_SIZE, SOCKET_EVENTS, type AuctionSummary, type BidNewPayload } from '@auction/shared';
+import { PAGE_SIZE, SOCKET_EVENTS, type AuctionDetail, type AuctionSummary, type BidNewPayload } from '@auction/shared';
 import { liveStart } from '../features/live/liveActions';
 import { API_URL } from '../lib/config';
 import { lastSocket, resetSockets, type FakeSocket } from '../test/fakeSocket';
@@ -151,5 +153,131 @@ describe('live cards', () => {
 		await waitFor(() => expect(within(card(2)).getByText('€26.00')).toBeInTheDocument());
 		expect(within(card(1)).getByText('€18.00')).toBeInTheDocument();
 		expect(within(card(1)).getByText('3 bids')).toBeInTheDocument();
+	});
+});
+
+describe('a card that missed auction:ended', () => {
+	const cleo = { id: 9, name: 'Cleo', avatar: null };
+	let answer: Partial<AuctionDetail> | 'error';
+	let detailIds: number[];
+	let listFetches: number;
+
+	/** Opens the grid, then takes over the clock and lets auction 1 end 2 s from now. */
+	async function openEnding() {
+		detailIds = [];
+		listFetches = 0;
+		server.use(
+			http.get(`${API_URL}/auctions/:id`, ({ params }) => {
+				detailIds.push(Number(params.id));
+				if (answer === 'error') return HttpResponse.json({ error: 'internal_error' }, { status: 500 });
+				return HttpResponse.json({ auction: { ...auction(1, { bidCount: 3, currentPrice: 1800 }), leaderId: cleo.id, winner: null, finalPrice: null, serverTime: new Date().toISOString(), ...answer } });
+			}),
+		);
+		const view = await openGrid();
+		server.events.on('request:start', ({ request }) => {
+			if (new URL(request.url).pathname.endsWith('/auctions')) listFetches += 1;
+		});
+		vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.now() });
+		const soon = new Date(Date.now() + 2000).toISOString();
+		act(() => view.socket.server(bidNew, { ...bid(1, 3, 1800), endsAt: soon }));
+		answer = typeof answer === 'object' ? { endsAt: soon, ...answer } : answer;
+		return view;
+	}
+	const pass = async (ms: number) => {
+		for (let done = 0; done < ms; done += 500) await act(() => vi.advanceTimersByTimeAsync(500));
+	};
+
+	afterEach(() => {
+		vi.useRealTimers();
+		server.events.removeAllListeners();
+	});
+
+	it('fetches only that auction, shows the result and leaves its room', async () => {
+		answer = { status: 'ended', winner: cleo, finalPrice: 1800 };
+		const { socket } = await openEnding();
+		await pass(3000);
+		expect(within(card(1)).getByText('Ending…')).toBeInTheDocument();
+		expect(detailIds).toEqual([]);
+		await pass(5000);
+		await waitFor(() => expect(within(card(1)).getByText('Sold')).toBeInTheDocument());
+		expect(within(card(1)).getByText('€18.00')).toBeInTheDocument();
+		expect(within(card(1)).getByText('Final price')).toBeInTheDocument();
+		expect(socket.roomsSent(auctionLeave)).toEqual([1]);
+		await pass(30_000);
+		expect(detailIds).toEqual([1]);
+		expect(listFetches).toBe(0);
+	}, 20_000);
+
+	it('counts down again when the auction turns out to be extended', async () => {
+		answer = { endsAt: extended };
+		await openEnding();
+		answer = { endsAt: extended };
+		await pass(8000);
+		await waitFor(() => expect(within(card(1)).getByText(/^5h 2\dm$/)).toBeInTheDocument());
+		expect(detailIds).toEqual([1]);
+	}, 20_000);
+
+	it('tries again after a failed fetch and stays in the list', async () => {
+		answer = 'error';
+		await openEnding();
+		await pass(8000);
+		await waitFor(() => expect(detailIds).toEqual([1]));
+		expect(within(card(1)).getByText('Ending…')).toBeInTheDocument();
+		answer = { status: 'unsold', bidCount: 3 };
+		await pass(11_000);
+		await waitFor(() => expect(within(card(1)).getByText('Not sold')).toBeInTheDocument());
+		expect(detailIds).toEqual([1, 1]);
+	}, 20_000);
+});
+
+describe('ended and unsold cards', () => {
+	const cleo = { id: 9, name: 'Cleo', avatar: null };
+	const soldEvent = (auctionId: number) => ({ auctionId, status: 'ended', winner: cleo, finalPrice: 1800 });
+	const unsoldEvent = (auctionId: number) => ({ auctionId, status: 'unsold', winner: null, finalPrice: null });
+	const countdown = (id: number) => card(id).querySelector('.countdown');
+
+	it('from REST: badge, final price, muted, no countdown and no room', async () => {
+		pages = [[auction(1, { status: 'ended', currentPrice: 2600 }), auction(2, { status: 'unsold', bidCount: 0, currentPrice: 1000 })]];
+		const { socket } = await openGrid('/auctions?status=ended');
+		expect(within(card(1)).getByText('Sold')).toHaveClass('badge--ended');
+		expect(within(card(1)).getByText('€26.00')).toBeInTheDocument();
+		expect(within(card(1)).getByText('Final price')).toBeInTheDocument();
+		expect(card(1)).toHaveClass('auction-card--over');
+		expect(countdown(1)).toBeNull();
+		expect(within(card(2)).getByText('Unsold')).toHaveClass('badge--unsold');
+		expect(within(card(2)).getByText('Not sold')).toBeInTheDocument();
+		expect(within(card(2)).queryByText('Final price')).toBeNull();
+		expect(card(2)).toHaveClass('auction-card--over');
+		expect(countdown(2)).toBeNull();
+		expect(joined(socket)).toEqual([]);
+	});
+
+	it('live: the visible card changes and only its room is left', async () => {
+		const { socket } = await openGrid();
+		expect(card(1)).not.toHaveClass('auction-card--over');
+		act(() => socket.server(SOCKET_EVENTS.auctionEnded, soldEvent(1)));
+		expect(within(card(1)).getByText('Sold')).toBeInTheDocument();
+		expect(within(card(1)).getByText('€18.00')).toBeInTheDocument();
+		expect(within(card(1)).getByText('Final price')).toBeInTheDocument();
+		expect(card(1)).toHaveClass('auction-card--over');
+		expect(countdown(1)).toBeNull();
+		expect(countdown(2)).not.toBeNull();
+		expect(socket.roomsSent(auctionLeave)).toEqual([1]);
+		expect(socket.roomsSent(auctionJoin)).toEqual([1, 2]); // the other card is not rejoined
+	});
+
+	it('live: unsold', async () => {
+		const { socket } = await openGrid();
+		act(() => socket.server(SOCKET_EVENTS.auctionEnded, unsoldEvent(2)));
+		expect(within(card(2)).getByText('Unsold')).toBeInTheDocument();
+		expect(within(card(2)).getByText('Not sold')).toBeInTheDocument();
+		expect(countdown(2)).toBeNull();
+		expect(joined(socket)).toEqual([1]);
+	});
+
+	it('mutes the picture only, so the text keeps its contrast', () => {
+		const css = sass.compile(resolve(process.cwd(), 'src/styles/main.scss')).css;
+		expect(css).toMatch(/\.auction-card--over \.auction-card__image[^{]*\{[^}]*grayscale/);
+		expect(css).not.toMatch(/\.auction-card--over\s*\{[^}]*(opacity|filter)/);
 	});
 });

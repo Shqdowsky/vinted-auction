@@ -304,21 +304,24 @@ describe('disabled states', () => {
 		expectDisabled('You are already the highest bidder.');
 	});
 
-	it.each(['ended', 'unsold'] as const)('an %s auction', (status) => {
+	it.each([
+		['ended', 'This auction has ended.'],
+		['unsold', 'This auction ended without bids.'],
+	] as const)('an %s auction', (status, reason) => {
 		renderPanel(detail({ status }));
-		expectDisabled('This auction has ended.');
+		expectDisabled(reason);
 	});
 
 	it('the countdown reaching zero', async () => {
 		renderPanel(detail({ endsAt: new Date(Date.now() + 1200).toISOString() }));
 		expect(button()).toBeEnabled();
 		await waitFor(() => expect(button()).toBeDisabled(), { timeout: 3000 });
-		expectDisabled('This auction has ended.');
+		expectDisabled('Ending…');
 	});
 
 	it('is enabled again when a live bid extends the end time', () => {
 		const { store } = renderPanel(detail({ endsAt: new Date(Date.now() - 1000).toISOString() }));
-		expectDisabled('This auction has ended.');
+		expectDisabled('Ending…');
 		act(() => void store.dispatch(bidReceived({ auctionId: 7, amount: 2000, bidder: { id: 8, name: 'Cleo', avatar: null }, bidCount: 3, endsAt }, endsAt, testUser.id)));
 		expect(button()).toBeEnabled();
 	});

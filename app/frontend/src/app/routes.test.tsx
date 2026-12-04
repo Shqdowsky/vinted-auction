@@ -1,7 +1,13 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { setupServer } from 'msw/node';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { noAuctions, noNotifications } from '../test/handlers';
 import { renderRoutes } from '../test/utils';
 import { routes } from './routes';
+
+const server = setupServer(noAuctions, noNotifications);
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
 
 describe('routes', () => {
 	it.each([

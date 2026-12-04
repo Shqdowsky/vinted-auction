@@ -27,8 +27,8 @@ describe('formatRemaining', () => {
 		[4 * 60_000 + 9_000, '4m 9s'],
 		[42_000, '42s'],
 		[999, '0s'],
-		[0, 'Ended'],
-		[-5000, 'Ended'],
+		[0, 'Ending…'],
+		[-5000, 'Ending…'],
 	])('%i ms -> %s', (ms, expected) => {
 		expect(formatRemaining(ms)).toBe(expected);
 	});
@@ -42,16 +42,16 @@ describe('Countdown', () => {
 		expect(screen.getByText('7s')).toBeInTheDocument();
 	});
 
-	it('stops at zero and shows Ended, never negative', () => {
+	it('stops at zero and shows Ending…, never negative', () => {
 		setup(at(2000));
 		act(() => void vi.advanceTimersByTime(5000));
-		expect(screen.getByText('Ended')).toBeInTheDocument();
+		expect(screen.getByText('Ending…')).toBeInTheDocument();
 		expect(screen.queryByText(/-/)).toBeNull();
 	});
 
-	it('shows Ended when endsAt is already in the past', () => {
+	it('shows Ending… when endsAt is already in the past', () => {
 		setup(at(-60_000));
-		expect(screen.getByText('Ended')).toBeInTheDocument();
+		expect(screen.getByText('Ending…')).toBeInTheDocument();
 	});
 
 	it('applies the offset when the browser clock is 5 minutes ahead', () => {
@@ -98,7 +98,7 @@ describe('Countdown with a moving end time', () => {
 		);
 		const { rerender } = render(view(at(2000)));
 		act(() => void vi.advanceTimersByTime(3000));
-		expect(screen.getByText('Ended')).toBeInTheDocument();
+		expect(screen.getByText('Ending…')).toBeInTheDocument();
 		rerender(view(at(123_000)));
 		expect(screen.getByText('2m 0s')).toBeInTheDocument();
 		act(() => void vi.advanceTimersByTime(1000));

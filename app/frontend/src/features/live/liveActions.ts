@@ -1,5 +1,5 @@
 import { createAction } from '@reduxjs/toolkit';
-import type { BidNewPayload, BidOutbidPayload, ErrorCode, PlaceBidResponse } from '@auction/shared';
+import type { AuctionEndedPayload, BidNewPayload, BidOutbidPayload, ErrorCode, PlaceBidResponse } from '@auction/shared';
 
 /** Commands for `socketMiddleware`. */
 export const liveStart = createAction('live/start');
@@ -40,3 +40,7 @@ export const bidPlaced = createAction('live/bidPlaced', (response: PlaceBidRespo
 
 /** `bid:outbid`. */
 export const outbidReceived = createAction<BidOutbidPayload>('live/outbidReceived');
+export const toastDismissed = createAction('live/toastDismissed');
+
+/** `auction:ended`. */
+export const auctionEnded = createAction<AuctionEndedPayload>('live/auctionEnded');

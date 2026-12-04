@@ -5,9 +5,10 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { routes } from '../app/routes';
 import { API_URL } from '../lib/config';
+import { noNotifications } from '../test/handlers';
 import { renderRoutes, testUser } from '../test/utils';
 
-const server = setupServer();
+const server = setupServer(noNotifications);
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

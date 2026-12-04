@@ -1,10 +1,11 @@
 import type { Middleware } from '@reduxjs/toolkit';
 import { io, type Socket } from 'socket.io-client';
-import { SOCKET_EVENTS, type BidNewPayload, type BidOutbidPayload, type JoinAck, type TimeSyncPayload } from '@auction/shared';
+import { SOCKET_EVENTS, type AuctionEndedPayload, type BidNewPayload, type BidOutbidPayload, type JoinAck, type TimeSyncPayload } from '@auction/shared';
+import { api } from '../../lib/api';
 import { API_URL } from '../../lib/config';
 import { loggedOut, type AuthState } from '../auth/authSlice';
 import { syncClock, type ClockState } from '../time/timeSlice';
-import { bidReceived, liveJoin, liveLeave, liveStart, liveStop, outbidReceived, roomJoined, roomJoinFailed, roomReleased } from './liveActions';
+import { auctionEnded, bidReceived, liveJoin, liveLeave, liveStart, liveStop, outbidReceived, roomJoined, roomJoinFailed, roomReleased } from './liveActions';
 
 interface SocketState {
 	auth: AuthState;
@@ -31,10 +32,14 @@ export const socketMiddleware: Middleware<object, SocketState> = (store) => {
 		});
 	}
 
+	const refreshNotifications = () => store.dispatch(api.util.invalidateTags(['Notifications']));
+
 	function start() {
 		token = store.getState().auth.token;
 		socket = io(API_URL, { auth: handshakeAuth(token) });
 		socket.on('connect', () => {
+			// Also after a reconnect or a login: notifications may have been sent while nobody was listening.
+			if (token !== null) refreshNotifications();
 			for (const auctionId of rooms.keys()) join(auctionId);
 		});
 		socket.on('connect_error', (error: Error) => {
@@ -47,6 +52,11 @@ export const socketMiddleware: Middleware<object, SocketState> = (store) => {
 		socket.on(SOCKET_EVENTS.bidNew, (bid: BidNewPayload) => {
 			const { auth, clock } = store.getState();
 			store.dispatch(bidReceived(bid, new Date(Date.now() + clock.offset).toISOString(), auth.user?.id ?? null));
+		});
+		// The payload is not copied anywhere: the list is fetched again with the current user's token.
+		socket.on(SOCKET_EVENTS.notificationNew, refreshNotifications);
+		socket.on(SOCKET_EVENTS.auctionEnded, (payload: AuctionEndedPayload) => {
+			store.dispatch(auctionEnded(payload));
 		});
 		socket.on(SOCKET_EVENTS.bidOutbid, (payload: BidOutbidPayload) => {
 			store.dispatch(outbidReceived(payload));

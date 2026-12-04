@@ -1,7 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { PAGE_SIZE, type ErrorCode, type User } from '@auction/shared';
+import { PAGE_SIZE, type AuctionEndedPayload, type BidOutbidPayload, type ErrorCode, type User } from '@auction/shared';
 import { loggedOut, setCredentials } from '../auth/authSlice';
-import { bidPlaced, bidReceived, outbidReceived, restReceived, roomJoined, roomJoinFailed, roomReleased, type RestAuction } from './liveActions';
+import { auctionEnded, bidPlaced, bidReceived, outbidReceived, restReceived, roomJoined, roomJoinFailed, roomReleased, toastDismissed, type RestAuction } from './liveActions';
 
 export interface LiveValues {
 	currentPrice: number;
@@ -30,18 +30,22 @@ export interface LiveAuction {
 	outbid: boolean;
 	/** The logged-in user's highest bid seen here; tells a late `bid:outbid` apart from a current one. */
 	myBidAmount: number;
+	/** The `auction:ended` of this auction, once heard. */
+	ended: AuctionEndedPayload | null;
 }
 
 export interface LiveState {
 	auctions: Record<number, LiveAuction>;
 	/** Refused `auction:join` acks, by auction id. */
 	roomErrors: Record<number, ErrorCode>;
+	/** The latest `bid:outbid` still to be shown; a newer one replaces it, so they never pile up. */
+	toast: BidOutbidPayload | null;
 }
 
-const initialState: LiveState = { auctions: {}, roomErrors: {} };
+const initialState: LiveState = { auctions: {}, roomErrors: {}, toast: null };
 
 function entry(state: LiveState, auctionId: number): LiveAuction {
-	return (state.auctions[auctionId] ??= { values: null, lastBids: [], extendedAt: null, outbid: false, myBidAmount: 0 });
+	return (state.auctions[auctionId] ??= { values: null, lastBids: [], extendedAt: null, outbid: false, myBidAmount: 0, ended: null });
 }
 
 /** Takes over values that are not older than the known ones, noting an extension and a lost (or regained) lead. */
@@ -72,6 +76,7 @@ function addBid(auction: LiveAuction, bid: LiveBid) {
 
 /** Being outbid is private to one user. */
 function forgetUser(state: LiveState) {
+	state.toast = null;
 	for (const auction of Object.values(state.auctions)) {
 		auction.outbid = false;
 		auction.myBidAmount = 0;
@@ -118,7 +123,23 @@ const liveSlice = createSlice({
 			})
 			.addCase(outbidReceived, (state, { payload }) => {
 				const auction = entry(state, payload.auctionId);
-				if (payload.amount > auction.myBidAmount) auction.outbid = true;
+				if (payload.amount > auction.myBidAmount) {
+					auction.outbid = true;
+					state.toast = payload;
+				}
+			})
+			.addCase(toastDismissed, (state) => {
+				state.toast = null;
+			})
+			.addCase(auctionEnded, (state, { payload }) => {
+				const auction = entry(state, payload.auctionId);
+				auction.ended = payload;
+				auction.outbid = false;
+				// A missed last bid must not leave an older price or leader next to the result.
+				if (auction.values && payload.finalPrice !== null) {
+					auction.values.currentPrice = payload.finalPrice;
+					auction.values.leaderId = payload.winner?.id ?? null;
+				}
 			})
 			.addCase(loggedOut, forgetUser)
 			.addCase(setCredentials, forgetUser);
@@ -139,6 +160,10 @@ export function selectLiveValues<T extends { id: number; bidCount: number }>(sta
 }
 
 export const selectLiveAuction = (state: WithLive, auctionId: number): LiveAuction | undefined => state.live.auctions[auctionId];
+
+export const selectLiveEnded = (state: WithLive, auctionId: number): AuctionEndedPayload | null => state.live.auctions[auctionId]?.ended ?? null;
+
+export const selectToast = (state: WithLive): BidOutbidPayload | null => state.live.toast;
 
 export const selectIsLeading = (state: WithLive, auctionId: number, userId: number | undefined): boolean =>
 	userId !== undefined && state.live.auctions[auctionId]?.values?.leaderId === userId;
