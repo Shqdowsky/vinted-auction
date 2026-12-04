@@ -15,9 +15,11 @@ export const SEED_PASSWORD = 'password123';
 const CATEGORY_COLORS: Record<Category, [number, number, number]> = {
 	women: [214, 120, 150],
 	men: [70, 110, 170],
+	designer: [40, 40, 40],
 	kids: [240, 190, 70],
 	home: [120, 170, 120],
 	electronics: [90, 90, 110],
+	books_media: [140, 90, 60],
 	hobbies: [170, 110, 190],
 	sports: [230, 120, 60],
 };

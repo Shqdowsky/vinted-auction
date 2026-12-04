@@ -61,8 +61,18 @@ import type {
 } from './index';
 
 describe('@auction/shared constants', () => {
-	it('lists the seven categories from api.md', () => {
-		expect([...CATEGORIES]).toEqual(['women', 'men', 'kids', 'home', 'electronics', 'hobbies', 'sports']);
+	it('lists the nine categories from api.md, in order', () => {
+		expect([...CATEGORIES]).toEqual([
+			'women',
+			'men',
+			'designer',
+			'kids',
+			'home',
+			'electronics',
+			'books_media',
+			'hobbies',
+			'sports',
+		]);
 	});
 
 	it('uses page size 20, 120s anti-sniping and 6 bids per 60s (CEO decision, Phase 4)', () => {

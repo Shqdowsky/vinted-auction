@@ -1,12 +1,12 @@
+import { resolve } from 'node:path';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
+import * as sass from 'sass';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CATEGORIES } from '@auction/shared';
 import { routes } from '../app/routes';
 import { noAuctions, noNotifications } from '../test/handlers';
 import { renderRoutes } from '../test/utils';
-import { CATEGORY_LABELS } from './categoryLabels';
 
 const server = setupServer(noAuctions, noNotifications);
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -28,12 +28,27 @@ describe('Header', () => {
 		expect(screen.queryByRole('link', { name: /ending soon/i })).toBeNull();
 	});
 
-	it('has a link per category in a second row, with Vinted labels', () => {
+	it('has the nine category links in a second row, in order, with Vinted labels', () => {
 		renderRoutes(routes);
 		const bar = screen.getByRole('navigation', { name: 'Categories' });
-		for (const c of CATEGORIES) {
-			expect(within(bar).getByRole('link', { name: CATEGORY_LABELS[c] })).toHaveAttribute('href', `/auctions?category=${c}`);
-		}
+		expect(within(bar).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+			['Women', '/auctions?category=women'],
+			['Men', '/auctions?category=men'],
+			['Designer', '/auctions?category=designer'],
+			['Kids', '/auctions?category=kids'],
+			['Home', '/auctions?category=home'],
+			['Electronics', '/auctions?category=electronics'],
+			['Books & media', '/auctions?category=books_media'],
+			['Hobbies & collectables', '/auctions?category=hobbies'],
+			['Sports', '/auctions?category=sports'],
+		]);
+	});
+
+	it('keeps the category row on one line that scrolls inside itself', () => {
+		const css = sass.compile(resolve(process.cwd(), 'src/styles/main.scss')).css;
+		const row = /\.header__categories\s*\{[^}]*\}/.exec(css)?.[0];
+		expect(row).toMatch(/overflow-x: auto;/);
+		expect(row).toMatch(/white-space: nowrap;/);
 	});
 
 	it('submits the search to the live auctions page', async () => {

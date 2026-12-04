@@ -1,4 +1,4 @@
-// Mirrors api.md v0.1.3. Money is an integer in cents. Timestamps are ISO 8601 UTC strings.
+// Mirrors api.md v0.1.4. Money is an integer in cents. Timestamps are ISO 8601 UTC strings.
 import type { CATEGORIES, AUCTION_STATUSES, AUCTION_SORTS } from './constants';
 import type { ErrorCode } from './errors';
 

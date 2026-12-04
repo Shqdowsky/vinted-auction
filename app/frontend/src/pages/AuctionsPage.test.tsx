@@ -220,6 +220,18 @@ describe('filters write to the URL and the API', () => {
 		expect(screen.getByRole('button', { name: 'Clear search "lamp"' })).toBeInTheDocument(); // the q chip is untouched
 	});
 
+	it.each([
+		['designer', 'Designer'],
+		['books_media', 'Books & media'],
+	])('filters by ?category=%s and shows its chip', async (category, label) => {
+		serve();
+		renderPage(`/auctions?category=${category}`);
+		await screen.findByRole('link', { name: /Denim jacket/ });
+		expect(lastRequest()?.searchParams.get('category')).toBe(category);
+		expect(screen.getByText(`Category: ${label}`)).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: `Clear category "${label}"` })).toBeInTheDocument();
+	});
+
 	it('shows no category chip without a category, and none for an invalid one', async () => {
 		serve();
 		renderPage('/auctions?category=bogus');

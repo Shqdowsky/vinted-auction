@@ -93,13 +93,13 @@ describe.skipIf(!config)('create auction against the real test database', () => 
 		});
 	}
 
-	const create = (app: ReturnType<typeof appWith>, title = 'Integration jacket') =>
+	const create = (app: ReturnType<typeof appWith>, title = 'Integration jacket', category = 'men') =>
 		request(app)
 			.post('/auctions')
 			.set('Authorization', `Bearer ${signToken(userId, SECRET)}`)
 			.field('title', title)
 			.field('description', 'integration test')
-			.field('category', 'men')
+			.field('category', category)
 			.field('startPrice', '1234')
 			.field('minIncrement', '50')
 			.field('endsAt', new Date(Date.now() + 3600_000).toISOString())
@@ -218,6 +218,14 @@ describe.skipIf(!config)('create auction against the real test database', () => 
 		let liveWriter!: LiveWriter;
 		let jobs!: EndJobScheduler;
 		const realApp = () => appWith({ live: liveWriter, jobs });
+		/** An app that serves the read routes from the real database and Redis. */
+		const readerApp = () =>
+			createApp({
+				corsOrigin: 'http://localhost:5173',
+				uploadsDir,
+				health: async () => ({ postgres: true, redis: true }),
+				routes: [['/auctions', createAuctionsRouter({ repo: createPgAuctionRepo(pool), live: createRedisLiveStore(redis) })]],
+			});
 
 		beforeAll(() => {
 			redis = createRedis(config!);
@@ -269,12 +277,7 @@ describe.skipIf(!config)('create auction against the real test database', () => 
 			expect(res.status).toBe(201);
 			const id: number = res.body.auction.id;
 			createdIds.add(id);
-			const reader = createApp({
-				corsOrigin: 'http://localhost:5173',
-				uploadsDir,
-				health: async () => ({ postgres: true, redis: true }),
-				routes: [['/auctions', createAuctionsRouter({ repo: createPgAuctionRepo(pool), live: createRedisLiveStore(redis) })]],
-			});
+			const reader = readerApp();
 			const detail = await request(reader).get(`/auctions/${id}`);
 			expect(detail.status).toBe(200);
 			expect(detail.body.auction).toMatchObject({
@@ -289,6 +292,32 @@ describe.skipIf(!config)('create auction against the real test database', () => 
 			const list = await request(reader).get('/auctions?q=full-visible&sort=newest');
 			expect(list.body.items.map((i: { id: number }) => i.id)).toContain(id);
 			expect(list.body.items[0].image).toBe(res.body.auction.images[0].url);
+		});
+
+		it.each(['designer', 'books_media'])('category %s can be created and filtered on', async (category) => {
+			const title = `full-category-${category}`;
+			const res = await create(realApp(), title, category);
+			expect(res.status, JSON.stringify(res.body)).toBe(201);
+			const id: number = res.body.auction.id;
+			createdIds.add(id);
+			expect(res.body.auction.category).toBe(category);
+
+			const reader = readerApp();
+			const list = await request(reader).get(`/auctions?category=${category}&q=${title}`);
+			expect(list.status, JSON.stringify(list.body)).toBe(200);
+			expect(list.body.items).toMatchObject([{ id, category }]);
+			const other = await request(reader).get(`/auctions?category=men&q=${title}`);
+			expect(other.body.items).toEqual([]);
+		});
+
+		it('an unknown category is a validation_error on create and on the list', async () => {
+			const created = await create(realApp(), 'full-category-unknown', 'entertainment');
+			expect(created.status, JSON.stringify(created.body)).toBe(400);
+			expect(created.body.error).toBe('validation_error');
+			const list = await request(readerApp()).get('/auctions?category=entertainment');
+			expect(list.status).toBe(400);
+			expect(list.body.error).toBe('validation_error');
+			expect(await countRows('full-category-unknown')).toBe(0);
 		});
 
 		it.each(['insertImages', 'redis', 'job', 'commit'] as const)(

@@ -40,9 +40,11 @@ const USER_NAMES = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Felix', 'Greta', 'H
 const ITEMS: Record<Category, string[]> = {
 	women: ['Vintage denim jacket', 'Silk scarf', 'Leather handbag', 'Wool coat'],
 	men: ['Retro sneakers', 'Tweed blazer', 'Leather belt', 'Knit sweater'],
+	designer: ['Designer sunglasses', 'Monogram wallet', 'Cashmere trench coat', 'Leather loafers'],
 	kids: ['Wooden toy train', 'Winter overall', 'Picture book set', 'Balance bike'],
 	home: ['Ceramic vase', 'Mid-century lamp', 'Linen bedding', 'Cast iron pan'],
 	electronics: ['Film camera', 'Bluetooth speaker', 'Mechanical keyboard', 'Retro console'],
+	books_media: ['Hardcover novel set', 'Illustrated cookbook', 'Blu-ray collection', 'Comic book bundle'],
 	hobbies: ['Acoustic guitar', 'Watercolor set', 'Board game bundle', 'Vinyl records'],
 	sports: ['Road bike helmet', 'Yoga mat', 'Tennis racket', 'Trail running shoes'],
 };
@@ -67,8 +69,8 @@ export function generateSeed(now: Date): SeedData {
 		const startPrice = 100 + (i % 9) * 150; // 1.00 .. 13.00 EUR
 		const minIncrement = 50 + (i % 4) * 50;
 
-		// 25 active, 10 ended, 5 unsold. i % 8 is coprime with the 7 categories, so every
-		// category appears in every status.
+		// 25 active, 10 ended, 5 unsold. Each category gets at least four auctions in consecutive slots,
+		// and only three slots are not active, so every category has an active auction.
 		const slot = i % 8;
 		const status: AuctionStatus = slot <= 4 ? 'active' : slot <= 6 ? 'ended' : 'unsold';
 		const bidCount = status === 'unsold' ? 0 : status === 'ended' ? (i % 4) + 1 : i % 5;

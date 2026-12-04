@@ -1,6 +1,16 @@
-// Mirrors api.md v0.1.3. Constants only, no logic.
+// Mirrors api.md v0.1.4. Constants only, no logic.
 
-export const CATEGORIES = ['women', 'men', 'kids', 'home', 'electronics', 'hobbies', 'sports'] as const;
+export const CATEGORIES = [
+	'women',
+	'men',
+	'designer',
+	'kids',
+	'home',
+	'electronics',
+	'books_media',
+	'hobbies',
+	'sports',
+] as const;
 
 export const AUCTION_STATUSES = ['active', 'ended', 'unsold'] as const;
 

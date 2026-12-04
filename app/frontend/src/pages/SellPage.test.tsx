@@ -77,6 +77,17 @@ describe('SellPage', () => {
 		expect(ends).toHaveAttribute('max');
 	});
 
+	it.each([
+		['designer', 'Designer'],
+		['books_media', 'Books & media'],
+	])('offers the category %s', async (value, label) => {
+		openSell();
+		const select = screen.getByLabelText(/^category/i);
+		expect(within(select).getByRole('option', { name: label })).toHaveValue(value);
+		await userEvent.selectOptions(select, value);
+		expect(select).toHaveValue(value);
+	});
+
 	it('counts description characters', async () => {
 		openSell();
 		await userEvent.type(screen.getByLabelText(/^description/i), 'abc');
