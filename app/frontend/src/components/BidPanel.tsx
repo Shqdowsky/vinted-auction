@@ -48,7 +48,10 @@ export function BidPanel({ auction }: { auction: AuctionDetail }) {
 	const minimum = Math.max(computedMinimum, serverMinimum);
 
 	let blocked: ReactNode = null;
-	if (auction.status !== 'active' || remaining <= 0) blocked = 'This auction has ended.';
+	if (auction.status === 'unsold') blocked = 'This auction ended without bids.';
+	else if (auction.status !== 'active') blocked = 'This auction has ended.';
+	// Only the server ends an auction: at zero the panel waits for it.
+	else if (remaining <= 0) blocked = 'Ending…';
 	else if (!user) blocked = <Link to="/login">Log in to bid</Link>;
 	else if (user.id === auction.seller.id) blocked = 'This is your auction, so you cannot bid on it.';
 	else if (values.leaderId === user.id) blocked = 'You are already the highest bidder.';

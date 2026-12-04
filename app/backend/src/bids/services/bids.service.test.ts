@@ -5,7 +5,7 @@ import { createBidsService } from './bids.service';
 
 function setup() {
 	const stack = fakeBidStack();
-	const service = createBidsService({ scripts: stack.scripts, limiter: stack.limiter, store: stack.store, events: stack.events });
+	const service = createBidsService(stack);
 	return { ...stack, service, place: (over: { auctionId?: number; userId?: number; amount?: number } = {}) =>
 		service.placeBid({ auctionId: 9, userId: 5, amount: 700, ...over }) };
 }
@@ -45,13 +45,49 @@ describe('placeBid: success', () => {
 		const { place, log, scripts } = setup();
 		scripts.outcome = successOutcome({ previousLeaderId: 8 });
 		await place();
-		expect(log).toEqual(['limiter', 'placeBid', 'record', 'emit:bid:new', 'emit:bid:outbid']);
+		expect(log).toEqual(['limiter', 'placeBid', 'record', 'emit:bid:new', 'emit:bid:outbid', 'push:outbid']);
 	});
 
 	it('stores the amount and the user that Lua accepted', async () => {
 		const { place, store } = setup();
 		await place({ auctionId: 9, userId: 5, amount: 700 });
-		expect(store.records).toEqual([{ auctionId: 9, userId: 5, amount: 700, endsAt: new Date(ENDS_AT_MS) }]);
+		expect(store.records).toEqual([{ auctionId: 9, userId: 5, amount: 700, endsAt: new Date(ENDS_AT_MS), outbidUserId: null }]);
+	});
+});
+
+describe('placeBid: outbid notification', () => {
+	it('is saved with the bid for the previous leader and pushed after the commit', async () => {
+		const { place, scripts, store, notifier } = setup();
+		scripts.outcome = successOutcome({ previousLeaderId: 8 });
+		await place();
+		expect(store.records[0]!.outbidUserId).toBe(8);
+		expect(notifier.pushed.map((n) => [n.userId, n.type])).toEqual([[8, 'outbid']]);
+	});
+
+	it.each([null, 5])('none when the previous leader is %s', async (previousLeaderId) => {
+		const { place, scripts, store, notifier } = setup();
+		scripts.outcome = successOutcome({ userId: 5, previousLeaderId });
+		await place();
+		expect(store.records[0]!.outbidUserId).toBeNull();
+		expect(notifier.pushed).toEqual([]);
+	});
+
+	it('a push failure is logged and the bid still succeeds', async () => {
+		const { place, scripts, notifier, events } = setup();
+		scripts.outcome = successOutcome({ previousLeaderId: 8 });
+		notifier.failFor = 8;
+		await expect(place()).resolves.toMatchObject({ bid: { id: 1 } });
+		expect(events.outbids).toHaveLength(1);
+		expect(console.error).toHaveBeenCalled();
+	});
+
+	it('nothing is pushed when the insert is refused twice', async () => {
+		const { place, scripts, store, notifier } = setup();
+		scripts.outcome = successOutcome({ previousLeaderId: 8 });
+		store.failures = [new Error('auction not active'), new Error('auction not active')];
+		await expect(place()).rejects.toThrow('auction not active');
+		expect(scripts.revertCalls).toHaveLength(1);
+		expect(notifier.pushed).toEqual([]);
 	});
 });
 

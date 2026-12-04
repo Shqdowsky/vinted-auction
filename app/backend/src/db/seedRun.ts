@@ -5,7 +5,8 @@ import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import type { Category } from '@auction/shared';
-import { END_QUEUE, auctionKey, endJobId } from '../redis/keys';
+import { endJobOptions } from '../redis/auctions/endJobs';
+import { END_QUEUE, auctionKey } from '../redis/keys';
 import { solidPng } from './png';
 import { generateSeed } from './seedData';
 
@@ -132,11 +133,7 @@ export async function seedDatabase(opts: {
 				start_price: a.startPrice,
 				min_increment: a.minIncrement,
 			});
-			await queue.add(
-				'end-auction',
-				{ auctionId: live.id },
-				{ jobId: endJobId(live.id), delay: Math.max(0, a.endsAt.getTime() - Date.now()), removeOnComplete: true },
-			);
+			await queue.add('end-auction', { auctionId: live.id }, endJobOptions(live.id, Math.max(0, a.endsAt.getTime() - Date.now())));
 			active++;
 		}
 		return { users: data.users.length, auctions: data.auctions.length, active };

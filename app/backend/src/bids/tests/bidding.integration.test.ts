@@ -4,7 +4,7 @@
 import { createServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { BidNewPayload, BidOutbidPayload } from '@auction/shared';
+import type { BidNewPayload, BidOutbidPayload, NotificationNewPayload } from '@auction/shared';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import request from 'supertest';
@@ -15,6 +15,8 @@ import { createApp } from '../../app';
 import { signToken } from '../../auth/token';
 import { createPool } from '../../config/pg';
 import { createRedis } from '../../config/redis';
+import { createPgNotificationRepo } from '../../notifications/pgRepo';
+import { createNotificationPusher } from '../../notifications/services/notifications.service';
 import { auctionKey } from '../../redis/keys';
 import { createAuctionLookup } from '../../redis/live/auctionLookup';
 import { createLiveServer } from '../../socket';
@@ -73,6 +75,7 @@ describe.skipIf(!config || !hasRedis)('bidding against real Postgres, Redis and 
 						limiter: createRedisBidRateLimiter(redis, { limit, windowSeconds: 60 }),
 						store,
 						events: live.events,
+						notifier: createNotificationPusher({ repo: createPgNotificationRepo(pool), events: live.events }),
 					}),
 				],
 			],
@@ -465,6 +468,26 @@ describe.skipIf(!config || !hasRedis)('bidding against real Postgres, Redis and 
 			expect(await outbidWatcherSilent).toBe(true);
 			// emitted after the commit: by the time the event is out, the bid is readable in Postgres
 			expect((await rows(id)).max).toBe(1100);
+		});
+
+		it('the previous leader also gets notification:new for a saved outbid row, nobody else does', async () => {
+			const { id } = await makeAuction({ startPrice: 1000, minIncrement: 100 });
+			const [a, b] = [users[6]!, users[7]!];
+			const sockA = await client(signToken(a, SECRET));
+			const sockB = await client(signToken(b, SECRET));
+			const nobody = quiet(sockA, 'notification:new');
+			await bid(openUrl, id, a, 1000);
+			expect(await nobody).toBe(true);
+
+			const got = nextEvent<NotificationNewPayload>(sockA, 'notification:new');
+			const bSilent = quiet(sockB, 'notification:new');
+			await bid(openUrl, id, b, 1100);
+			const { notification, unreadCount } = await got;
+			expect(notification).toMatchObject({ type: 'outbid', auctionId: id, read: false, auction: { id, title: 'Bidding IT lot', image: null } });
+			expect(unreadCount).toBeGreaterThanOrEqual(1);
+			expect(await bSilent).toBe(true);
+			const saved = await pool.query('SELECT user_id, type FROM notifications WHERE auction_id = $1', [id]);
+			expect(saved.rows).toEqual([{ user_id: a, type: 'outbid' }]);
 		});
 
 		it('refused bids and failed bids emit nothing', async () => {

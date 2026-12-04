@@ -1,10 +1,16 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { setupServer } from 'msw/node';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CATEGORIES } from '@auction/shared';
 import { routes } from '../app/routes';
+import { noAuctions, noNotifications } from '../test/handlers';
 import { renderRoutes } from '../test/utils';
 import { CATEGORY_LABELS } from './categoryLabels';
+
+const server = setupServer(noAuctions, noNotifications);
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
 
 describe('Header', () => {
 	it('shows the Vinted-style wordmark linking home', () => {

@@ -9,6 +9,9 @@ import { LeaderBadge, LiveAnnouncer, TimeExtended } from '../components/LiveStat
 import { SellerCard } from '../components/SellerCard';
 import { useAppSelector } from '../hooks/redux';
 import { useGetAuctionQuery } from '../features/auctions/auctionsApi';
+import { useAuctionOutcome } from '../hooks/useAuctionOutcome';
+import { useEndedRefresh } from '../hooks/useEndedRefresh';
+import { useEndingFallback } from '../hooks/useEndingFallback';
 import { selectLiveValues, type LiveValues } from '../features/live/liveSlice';
 import { useLiveRooms } from '../hooks/useLiveRooms';
 import { parseApiError } from '../lib/apiError';
@@ -16,6 +19,7 @@ import { errorMessage } from '../lib/errorMessages';
 import { formatDate, formatMoney } from '../lib/format';
 
 const STATUS_LABELS: Record<AuctionStatus, string> = { active: 'Active', ended: 'Ended', unsold: 'Unsold' };
+const RESULT_BADGES = { ended: 'Sold', unsold: 'Unsold' } as const;
 
 function NotFound() {
 	return (
@@ -75,23 +79,32 @@ function AuctionInfo({ auction, values }: { auction: AuctionDetail; values: Pick
 	);
 }
 
-function AuctionView({ auction }: { auction: AuctionDetail }) {
-	const values = useAppSelector((s) => selectLiveValues(s, auction));
+function AuctionView({ auction: fetched, refetch }: { auction: AuctionDetail; refetch: () => void }) {
+	const values = useAppSelector((s) => selectLiveValues(s, fetched));
+	const auction = useAuctionOutcome(fetched);
+	useEndedRefresh(fetched);
+	useEndingFallback(auction.status === 'active', values.endsAt, refetch);
+	const standing = { status: auction.status, leaderId: values.leaderId, winnerId: auction.winner?.id ?? null };
 
 	return (
-		<main className="page container auction">
+		<main className={auction.status === 'active' ? 'page container auction' : 'page container auction auction--over'}>
 			<div className="auction__gallery">
 				<Gallery key={auction.id} images={auction.images} title={auction.title} />
 			</div>
 			<div className="auction__side">
 				<p className="auction__category">{CATEGORY_LABELS[auction.category]}</p>
 				<h1>{auction.title}</h1>
-				<LeaderBadge auctionId={auction.id} leaderId={values.leaderId} />
+				{auction.status !== 'active' && (
+					<p className={`status-badge status-badge--${auction.status}`} data-testid="status-badge">
+						{RESULT_BADGES[auction.status]}
+					</p>
+				)}
+				<LeaderBadge auctionId={auction.id} {...standing} />
 				<TimeExtended key={`extended-${auction.id}`} auctionId={auction.id} />
 				<AuctionInfo auction={auction} values={values} />
 				<BidPanel key={`bid-${auction.id}`} auction={auction} />
 				<SellerCard seller={auction.seller} />
-				<LiveAnnouncer key={`announcer-${auction.id}`} auctionId={auction.id} values={values} />
+				<LiveAnnouncer key={`announcer-${auction.id}`} auctionId={auction.id} values={values} winnerName={auction.winner?.name ?? null} {...standing} />
 			</div>
 			<div className="auction__main">
 				<section aria-label="Description">
@@ -113,7 +126,8 @@ export function AuctionPage() {
 	useLiveRooms(validId ? [id] : []);
 
 	if (!validId) return <NotFound />;
-	if (isError) {
+	// A failed refetch of an auction that is already on screen keeps it there; the next event or visit brings it up to date.
+	if (isError && (!auction || parseApiError(error).code === 'not_found')) {
 		const parsed = parseApiError(error);
 		if (parsed.code === 'not_found') return <NotFound />;
 		return (
@@ -135,5 +149,5 @@ export function AuctionPage() {
 		);
 	}
 
-	return <AuctionView auction={auction} />;
+	return <AuctionView key={auction.id} auction={auction} refetch={refetch} />;
 }

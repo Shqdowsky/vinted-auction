@@ -1,6 +1,7 @@
 // In-memory test doubles for the bid ports. The Lua scripts themselves are tested against a real Redis;
 // these only let the service and route tests choose what the scripts, the limiter and the database answer.
 import type { BidNewPayload, BidOutbidPayload } from '@auction/shared';
+import { FakeNotificationPusher, noteRow } from '../../notifications/tests/fakes';
 import type {
 	BidRateLimiter,
 	BidScripts,
@@ -65,7 +66,7 @@ export class FakeRateLimiter implements BidRateLimiter {
 }
 
 export class FakeBidStore implements BidStore {
-	records: Array<{ auctionId: number; userId: number; amount: number; endsAt: Date }> = [];
+	records: Array<Parameters<BidStore['record']>[0]> = [];
 	/** Errors thrown by the next record() calls, one per call, oldest first. */
 	failures: Error[] = [];
 	exists = true;
@@ -74,7 +75,7 @@ export class FakeBidStore implements BidStore {
 
 	constructor(private readonly log: CallLog = []) {}
 
-	async record(input: { auctionId: number; userId: number; amount: number; endsAt: Date }): Promise<RecordedBid> {
+	async record(input: Parameters<BidStore['record']>[0]): Promise<RecordedBid> {
 		this.log.push('record');
 		this.records.push(input);
 		const failure = this.failures.shift();
@@ -84,6 +85,7 @@ export class FakeBidStore implements BidStore {
 			createdAt: new Date('2026-12-01T09:00:00.000Z'),
 			auctionTitle: 'Red jacket',
 			bidder: { ...this.bidder, id: input.userId },
+			outbid: input.outbidUserId === null ? null : noteRow({ userId: input.outbidUserId, auctionId: input.auctionId }),
 		};
 	}
 
@@ -122,5 +124,6 @@ export function fakeBidStack() {
 		limiter: new FakeRateLimiter(log),
 		store: new FakeBidStore(log),
 		events: new FakeLiveEvents(log),
+		notifier: new FakeNotificationPusher(log),
 	};
 }

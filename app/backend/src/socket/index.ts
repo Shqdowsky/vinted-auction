@@ -1,8 +1,8 @@
 import type { Server as HttpServer } from 'node:http';
 import { TIME_SYNC_INTERVAL_SECONDS } from '@auction/shared';
 import { Server } from 'socket.io';
-import type { LiveEvents } from '../bids/types';
 import { createSocketLiveEvents, emitTimeSync } from './emitters';
+import type { SocketEvents } from './emitters';
 import { setupAuctionsNamespace } from './namespaces/auctions';
 import { createLiveService } from './services/live.service';
 import type { LiveServiceDeps } from './services/live.service';
@@ -16,8 +16,8 @@ export interface LiveServerDeps extends LiveServiceDeps {
 
 export interface LiveServer {
 	io: Server;
-	/** What the bids service emits through. */
-	events: LiveEvents;
+	/** What the feature services emit through. */
+	events: SocketEvents;
 	/** Stops the time:sync timer, disconnects every client and closes the HTTP server. Safe to call twice. */
 	close(): Promise<void>;
 }

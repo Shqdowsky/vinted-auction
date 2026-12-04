@@ -53,7 +53,8 @@ describe.skipIf(!config)('Postgres bid store (real test database)', () => {
 	it('stores the bid and returns its id, time, the auction title and the public bidder', async () => {
 		const id = await makeAuction();
 		const endsAt = new Date(Date.now() + 2 * 3600_000);
-		const rec = await store().record({ auctionId: id, userId: bidderId, amount: 700, endsAt });
+		const rec = await store().record({ auctionId: id, userId: bidderId, amount: 700, endsAt, outbidUserId: null });
+		expect(rec.outbid).toBeNull();
 		expect(rec.id).toBeGreaterThan(0);
 		expect(rec.createdAt).toBeInstanceOf(Date);
 		expect(rec.auctionTitle).toBe('Bid store jacket');
@@ -68,8 +69,8 @@ describe.skipIf(!config)('Postgres bid store (real test database)', () => {
 		const id = await makeAuction();
 		const later = new Date(Date.now() + 3 * 3600_000);
 		const earlier = new Date(Date.now() + 2 * 3600_000);
-		await store().record({ auctionId: id, userId: bidderId, amount: 900, endsAt: later }); // B won the race in Redis...
-		await store().record({ auctionId: id, userId: bidderId, amount: 700, endsAt: earlier }); // ...but A commits second
+		await store().record({ auctionId: id, userId: bidderId, amount: 900, endsAt: later, outbidUserId: null }); // B won the race in Redis...
+		await store().record({ auctionId: id, userId: bidderId, amount: 700, endsAt: earlier, outbidUserId: null }); // ...but A commits second
 		const row = await auctionRow(id);
 		expect(row.current_price).toBe(900);
 		expect(row.ends_at.getTime()).toBe(later.getTime());
@@ -80,7 +81,7 @@ describe.skipIf(!config)('Postgres bid store (real test database)', () => {
 		const id = await makeAuction();
 		const before = await auctionRow(id);
 		const err = await store()
-			.record({ auctionId: id, userId: 2_000_000_000, amount: 900, endsAt: new Date(Date.now() + 5 * 3600_000) })
+			.record({ auctionId: id, userId: 2_000_000_000, amount: 900, endsAt: new Date(Date.now() + 5 * 3600_000), outbidUserId: sellerId })
 			.catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(UserNotFoundError);
 		expect(await bidCount(id)).toBe(0);
@@ -89,7 +90,7 @@ describe.skipIf(!config)('Postgres bid store (real test database)', () => {
 
 	it('a missing auction is a plain error, not a 401: only user foreign keys are translated', async () => {
 		const err = await store()
-			.record({ auctionId: 2_000_000_000, userId: bidderId, amount: 900, endsAt: new Date() })
+			.record({ auctionId: 2_000_000_000, userId: bidderId, amount: 900, endsAt: new Date(), outbidUserId: null })
 			.catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(Error);
 		expect(err).not.toBeInstanceOf(UserNotFoundError);
@@ -105,8 +106,73 @@ describe.skipIf(!config)('Postgres bid store (real test database)', () => {
 		const id = await makeAuction();
 		const endsAt = new Date(Date.now() + 4 * 3600_000);
 		const amounts = Array.from({ length: 50 }, (_, i) => 600 + i * 50);
-		await Promise.all(amounts.map((amount) => store().record({ auctionId: id, userId: bidderId, amount, endsAt })));
+		await Promise.all(amounts.map((amount) => store().record({ auctionId: id, userId: bidderId, amount, endsAt, outbidUserId: null })));
 		expect((await auctionRow(id)).current_price).toBe(Math.max(...amounts));
 		expect(await bidCount(id)).toBe(50);
+	});
+
+	const notes = async (auctionId: number) =>
+		(await pool.query<{ user_id: number; type: string }>('SELECT user_id, type FROM notifications WHERE auction_id = $1', [auctionId])).rows;
+	const bidOn = (auctionId: number, outbidUserId: number | null, userId = bidderId) =>
+		store().record({ auctionId, userId, amount: 800, endsAt: new Date(Date.now() + 3600_000), outbidUserId });
+
+	it('saves the outbid notification together with the bid and returns it', async () => {
+		const id = await makeAuction();
+		const leader = await makeUser('Old Leader');
+		await pool.query(`INSERT INTO auction_images (auction_id, position, url) VALUES ($1, 0, '/uploads/c.png')`, [id]);
+		const rec = await bidOn(id, leader);
+		expect(rec.outbid).toMatchObject({
+			userId: leader,
+			type: 'outbid',
+			auctionId: id,
+			read: false,
+			auctionTitle: 'Bid store jacket',
+			image: '/uploads/c.png',
+		});
+		expect(rec.outbid!.createdAt).toBeInstanceOf(Date);
+		expect(await notes(id)).toEqual([{ user_id: leader, type: 'outbid' }]);
+	});
+
+	it('never notifies the bidder or a previous leader who no longer exists (and the bid is still stored)', async () => {
+		const id = await makeAuction();
+		expect((await bidOn(id, bidderId)).outbid).toBeNull();
+		expect((await bidOn(id, 2_000_000_000)).outbid).toBeNull();
+		expect(await notes(id)).toEqual([]);
+		expect(await bidCount(id)).toBe(2);
+	});
+
+	it.each(['unsold', 'ended'])('refuses a bid on an auction that is %s: no bid, no notification, row untouched', async (status) => {
+		const id = await makeAuction();
+		await pool.query(
+			`UPDATE auctions SET status = $2, ended_at = now(),
+			winner_id = CASE WHEN $2 = 'ended' THEN $3::int END, final_price = CASE WHEN $2 = 'ended' THEN 500 END WHERE id = $1`,
+			[id, status, bidderId],
+		);
+		const before = await auctionRow(id);
+		await expect(bidOn(id, sellerId)).rejects.toThrow(/not active/);
+		expect(await bidCount(id)).toBe(0);
+		expect(await notes(id)).toEqual([]);
+		expect(await auctionRow(id)).toEqual(before);
+	});
+
+	it('waits for a close that holds the row lock and is then refused', async () => {
+		const id = await makeAuction();
+		const closer = await pool.connect();
+		try {
+			await closer.query('BEGIN');
+			await closer.query('SELECT 1 FROM auctions WHERE id = $1 FOR UPDATE', [id]);
+			let settled = false;
+			const attempt = bidOn(id, null)
+				.then(() => 'stored', () => 'refused')
+				.finally(() => (settled = true));
+			await new Promise((r) => setTimeout(r, 300));
+			expect(settled).toBe(false); // blocked on the lock, not decided on a stale read
+			await closer.query(`UPDATE auctions SET status = 'unsold', ended_at = now() WHERE id = $1`, [id]);
+			await closer.query('COMMIT');
+			expect(await attempt).toBe('refused');
+			expect(await bidCount(id)).toBe(0);
+		} finally {
+			closer.release();
+		}
 	});
 });

@@ -10,9 +10,10 @@ import { auctionsApi } from '../features/auctions/auctionsApi';
 import { toLocalInputValue } from '../features/auctions/createAuctionValidation';
 import { formatMoney } from '../lib/format';
 import { API_URL } from '../lib/config';
+import { noNotifications } from '../test/handlers';
 import { renderRoutes } from '../test/utils';
 
-const server = setupServer();
+const server = setupServer(noNotifications);
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

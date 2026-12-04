@@ -13,7 +13,16 @@ import { createPgUserRepo } from './auth/userRepo';
 import { getConfig } from './config';
 import { createPool } from './config/pg';
 import { createRedis } from './config/redis';
+import { createPgEndingStore } from './ending/pgStore';
+import { createAuctionEnder } from './ending/services/endAuction.service';
+import { createReconciliation } from './ending/services/reconcile.service';
 import { createHealthCheck } from './health/services/health.service';
+import { createPgNotificationRepo } from './notifications/pgRepo';
+import { createNotificationsRouter } from './notifications/routes/notifications.routes';
+import { createNotificationPusher } from './notifications/services/notifications.service';
+import { createRedisEndClock } from './redis/ending/endClock';
+import { createEndWorker } from './redis/ending/endWorker';
+import { createRedisLiveHashes } from './redis/ending/liveHashes';
 import { createBullEndJobs } from './redis/auctions/endJobs';
 import { createRedisLiveStore } from './redis/auctions/liveStore';
 import { createRedisLiveWriter } from './redis/auctions/liveWriter';
@@ -36,6 +45,25 @@ const live = createLiveServer(httpServer, {
 	corsOrigin: config.corsOrigin,
 	jwtSecret: config.jwtSecret,
 	auctions: createAuctionLookup(redis, pool),
+});
+
+const notificationRepo = createPgNotificationRepo(pool);
+const notifier = createNotificationPusher({ repo: notificationRepo, events: live.events });
+
+// Ending auctions (the BullMQ worker lives in this process, CEO decision 4).
+const endingStore = createPgEndingStore(pool);
+const liveHashes = createRedisLiveHashes(redis);
+// The worker blocks on its connection while waiting for jobs, so it does not share the request client.
+const workerRedis = createRedis(config);
+const endWorker = createEndWorker({
+	connection: workerRedis,
+	ender: createAuctionEnder({ store: endingStore, clock: createRedisEndClock(redis), hashes: liveHashes, events: live.events, notifier }),
+});
+const reconciliation = createReconciliation({
+	store: endingStore,
+	hashes: liveHashes,
+	jobs: createBullEndJobs(endQueue),
+	now: () => new Date(),
 });
 
 const app = createApp({
@@ -70,8 +98,10 @@ const app = createApp({
 				limiter: createRedisBidRateLimiter(redis, { limit: config.bidRateLimit, windowSeconds: BID_RATE_WINDOW_SECONDS }),
 				store: createPgBidStore(pool),
 				events: live.events,
+				notifier,
 			}),
 		],
+		['/notifications', createNotificationsRouter({ repo: notificationRepo, jwtSecret: config.jwtSecret })],
 	],
 });
 
@@ -79,9 +109,21 @@ httpServer.listen(config.port, () => {
 	console.log(`API listening on http://localhost:${config.port}`);
 });
 
+let stopping = false;
+// Repair first, consume second: the worker must not close an auction while its hash is being rebuilt from an older read.
+// Not awaited before listen(): with Redis down it waits for the connection, and the API should still answer meanwhile.
+void reconciliation.run().then(() => {
+	if (!stopping) endWorker.start();
+});
+
 async function shutdown(): Promise<void> {
-	// Stops the time:sync timer, disconnects the sockets and closes the HTTP server.
-	await Promise.allSettled([live.close(), endQueue.close(), pool.end(), redis.quit()]);
+	stopping = true;
+	// With Redis or Postgres gone a close can wait forever; do not let that keep the process alive.
+	setTimeout(() => process.exit(1), 10_000).unref();
+	// First: a job that is running needs the pool, the clients and the sockets until it is done.
+	await endWorker.close().catch((err) => console.error('closing the end worker failed:', err));
+	// live.close stops the time:sync timer, disconnects the sockets and closes the HTTP server.
+	await Promise.allSettled([live.close(), endQueue.close(), pool.end(), redis.quit(), workerRedis.quit()]);
 	process.exit(0);
 }
 process.on('SIGINT', () => void shutdown());
