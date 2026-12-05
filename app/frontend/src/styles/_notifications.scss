@@ -1,0 +1,151 @@
+@use 'tokens' as *;
+
+.bell {
+	position: relative;
+
+	&__button {
+		position: relative;
+	}
+
+	&__count {
+		position: absolute;
+		top: 0;
+		right: 0;
+		min-width: 16px;
+		padding: 0 4px;
+		border-radius: 999px;
+		background: var(--color-error);
+		color: #fff;
+		font-size: 10px;
+		font-weight: 700;
+		line-height: 16px;
+	}
+
+	// On a phone the panel spans the screen under the header: the bell is too far from the right edge to anchor it.
+	@include phone {
+		position: static;
+	}
+}
+
+.notifications {
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	width: 360px;
+	max-height: min(70vh, 480px);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: 8px;
+	box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+
+	@include phone {
+		left: 8px;
+		right: 8px;
+		width: auto;
+	}
+
+	&__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 10px 16px;
+		border-bottom: 1px solid var(--color-border);
+
+		h2 {
+			margin: 0;
+			color: var(--color-text);
+			font-size: 15px;
+		}
+	}
+
+	&__read-all {
+		padding: 4px 0;
+		border: 0;
+		background: none;
+		color: var(--color-accent);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+
+		&:disabled {
+			color: var(--color-muted);
+			cursor: default;
+		}
+	}
+
+	&__list {
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+	}
+
+	&__note {
+		margin: 0;
+		padding: 16px;
+		text-align: center;
+	}
+
+	&__stale {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 16px;
+		border-bottom: 1px solid var(--color-border);
+		color: var(--color-error);
+	}
+}
+
+.notification {
+	display: flex;
+	gap: 12px;
+	padding: 10px 16px;
+	border-left: 3px solid transparent;
+	color: var(--color-muted);
+
+	&:hover {
+		background: var(--color-surface);
+	}
+
+	&--unread {
+		border-left-color: var(--color-accent);
+		background: var(--color-surface);
+
+		.notification__message {
+			font-weight: 700;
+		}
+	}
+
+	&__image {
+		flex: none;
+		width: 40px;
+		height: 52px;
+		border-radius: var(--radius);
+		background: var(--color-border);
+		object-fit: cover;
+	}
+
+	&__text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	&__title {
+		color: var(--color-text);
+		overflow-wrap: anywhere;
+	}
+
+	&__message {
+		color: var(--color-text);
+	}
+
+	&__time {
+		font-size: 12px;
+	}
+}

@@ -1,0 +1,134 @@
+@use 'tokens' as *;
+
+.page--form {
+	max-width: 640px;
+	margin: 0 auto;
+	padding-left: 16px;
+	padding-right: 16px;
+
+	.field {
+		select,
+		textarea {
+			padding: 8px 12px;
+			border: 1px solid transparent;
+			border-radius: var(--radius);
+			background: var(--color-surface);
+			font: inherit;
+			font-size: 16px;
+			color: var(--color-text);
+
+			&:focus {
+				outline: 2px solid var(--color-accent);
+			}
+
+			&[aria-invalid='true'] {
+				border-color: var(--color-error);
+			}
+		}
+
+		select {
+			height: 40px;
+			padding: 0 8px;
+		}
+
+		textarea {
+			resize: vertical;
+		}
+
+		input[type='file'] {
+			height: auto;
+			padding: 8px 12px;
+		}
+
+		&__hint {
+			margin: 0;
+			color: var(--color-muted);
+			font-size: 12px;
+
+			&--end {
+				text-align: right;
+			}
+		}
+
+		&__errors {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.field__error {
+		overflow-wrap: anywhere;
+	}
+}
+
+.form__row {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+
+	@include phone {
+		grid-template-columns: 1fr;
+	}
+
+	> .field {
+		min-width: 0;
+	}
+}
+
+.previews {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	gap: 8px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+
+	&__item {
+		position: relative;
+		aspect-ratio: 1;
+		overflow: hidden;
+		border-radius: var(--radius);
+		background: var(--color-surface);
+
+		img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+		}
+	}
+
+	&__cover {
+		position: absolute;
+		left: 4px;
+		bottom: 4px;
+		padding: 2px 6px;
+		border-radius: 3px;
+		background: rgb(21 25 26 / 75%);
+		color: #fff;
+		font-size: 11px;
+		font-weight: 600;
+	}
+
+	&__remove {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 28px;
+		height: 28px;
+		border: 0;
+		border-radius: 50%;
+		background: rgb(21 25 26 / 75%);
+		color: #fff;
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid var(--color-accent);
+			outline-offset: 2px;
+		}
+	}
+}

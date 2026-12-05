@@ -1,0 +1,30 @@
+{
+	"name": "@auction/testing",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "vitest run",
+		"test:ui": "playwright test",
+		"lint": "eslint .",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@auction/shared": "file:../shared"
+	},
+	"devDependencies": {
+		"@eslint/js": "^9.14.0",
+		"@playwright/test": "^1.49.0",
+		"@types/jsonwebtoken": "^9.0.10",
+		"@types/node": "^22.9.0",
+		"@types/pg": "^8.23.1",
+		"eslint": "^9.14.0",
+		"ioredis": "^5.4.1",
+		"jsonwebtoken": "^9.0.3",
+		"pg": "^8.13.0",
+		"tsx": "^4.19.0",
+		"typescript": "^5.6.0",
+		"typescript-eslint": "^8.14.0",
+		"vitest": "^2.1.0"
+	}
+}

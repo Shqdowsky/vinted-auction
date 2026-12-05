@@ -36,3 +36,5 @@ CLAUDE.md
 status/
 summarizer/
 dev.docs/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

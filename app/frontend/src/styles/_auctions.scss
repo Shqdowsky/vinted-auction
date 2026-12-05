@@ -1,0 +1,228 @@
+@use 'tokens' as *;
+
+.filters {
+	margin-bottom: 16px;
+
+	&__toggle {
+		display: none;
+		margin-bottom: 12px;
+		background: transparent;
+		color: var(--color-accent);
+	}
+
+	&__error {
+		margin: 8px 0 0;
+	}
+
+	&__fields {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px;
+
+		.field {
+			min-width: 140px;
+		}
+
+		select,
+		input {
+			height: 36px;
+			padding: 0 10px;
+			border: 1px solid transparent;
+			border-radius: var(--radius);
+			background: var(--color-surface);
+			font: inherit;
+			color: var(--color-text);
+		}
+	}
+
+	@include phone {
+		&__toggle {
+			display: inline-flex;
+		}
+
+		&:not(&--open) {
+			display: none;
+		}
+
+		&__fields .field {
+			flex: 1 1 calc(50% - 12px);
+		}
+	}
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 16px;
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px 4px 12px;
+	border-radius: 999px;
+	background: var(--color-surface);
+	color: var(--color-text);
+
+	&__clear {
+		width: 20px;
+		height: 20px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: transparent;
+		color: inherit;
+		font-size: 16px;
+		line-height: 1;
+		cursor: pointer;
+
+		&:hover {
+			background: var(--color-border);
+		}
+	}
+}
+
+.auction-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 20px 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	&--stale {
+		opacity: 0.6;
+	}
+
+	@include phone {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px 10px;
+	}
+}
+
+.auction-card {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	color: var(--color-muted);
+
+	&__media {
+		position: relative;
+		display: block;
+		aspect-ratio: 3 / 4;
+		margin-bottom: 4px;
+		overflow: hidden;
+		border-radius: var(--radius);
+		background: var(--color-surface);
+	}
+
+	&__image {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	&__image--empty {
+		display: block;
+		width: 100%;
+		height: 100%;
+		background: var(--color-surface);
+	}
+
+	&__title {
+		color: var(--color-text);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	&__price {
+		color: var(--color-text);
+		font-weight: 600;
+	}
+
+	&__meta {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	&__seller {
+		font-size: 12px;
+	}
+
+	&--skeleton {
+		pointer-events: none;
+	}
+}
+
+// Finished auctions look muted through the picture; the text keeps its normal contrast.
+.auction-card--over .auction-card__image {
+	filter: grayscale(1);
+	opacity: 0.6;
+}
+
+.auction-card__result {
+	color: var(--color-text);
+	font-weight: 600;
+}
+
+.badge {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	padding: 2px 8px;
+	border-radius: var(--radius);
+	background: var(--color-text);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.skeleton {
+	display: block;
+	background: var(--color-surface);
+	border-radius: var(--radius);
+	animation: skeleton-pulse 1.2s ease-in-out infinite;
+
+	&--line {
+		height: 12px;
+		margin-top: 6px;
+	}
+
+	&--short {
+		width: 50%;
+	}
+}
+
+@keyframes skeleton-pulse {
+	50% {
+		opacity: 0.5;
+	}
+}
+
+.state {
+	padding: 48px 16px;
+	text-align: center;
+}
+
+.pagination {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	margin-top: 24px;
+
+	.button:not(.button--primary) {
+		background: transparent;
+		color: var(--color-accent);
+
+		&:disabled {
+			opacity: 0.5;
+			cursor: default;
+		}
+	}
+}

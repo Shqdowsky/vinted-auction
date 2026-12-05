@@ -1,0 +1,285 @@
+@use 'tokens' as *;
+
+.auction {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+	grid-template-areas:
+		'gallery side'
+		'main side';
+	gap: 24px 40px;
+	align-items: start;
+
+	&__gallery {
+		grid-area: gallery;
+	}
+
+	&__side {
+		grid-area: side;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+
+		h1 {
+			margin: 0;
+		}
+	}
+
+	&__main {
+		grid-area: main;
+
+		h2 {
+			color: var(--color-text);
+			font-size: 16px;
+		}
+	}
+
+	&__category {
+		margin: 0;
+	}
+
+	&__description {
+		white-space: pre-wrap;
+	}
+
+	@include phone {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas:
+			'gallery'
+			'side'
+			'main';
+		gap: 16px;
+	}
+}
+
+.gallery {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+
+	&__main {
+		aspect-ratio: 4 / 5;
+		overflow: hidden;
+		border-radius: var(--radius);
+		background: var(--color-surface);
+
+		img {
+			width: 100%;
+			height: 100%;
+			object-fit: contain;
+		}
+	}
+
+	&__thumbs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	&__thumb {
+		width: 64px;
+		height: 64px;
+		padding: 0;
+		overflow: hidden;
+		border: 2px solid transparent;
+		border-radius: var(--radius);
+		background: var(--color-surface);
+		cursor: pointer;
+
+		img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--color-accent);
+			outline-offset: 2px;
+		}
+
+		&--active {
+			border-color: var(--color-accent);
+		}
+	}
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 6px 16px;
+	margin: 0;
+
+	dt {
+		color: var(--color-muted);
+	}
+
+	dd {
+		margin: 0;
+		color: var(--color-text);
+		font-weight: 600;
+	}
+}
+
+.auction--over .gallery img {
+	filter: grayscale(1);
+	opacity: 0.7;
+}
+
+.status-badge {
+	align-self: flex-start;
+	margin: 0;
+	padding: 4px 12px;
+	border-radius: var(--radius);
+	background: var(--color-text);
+	color: #fff;
+	font-weight: 600;
+
+	&--unsold {
+		background: var(--color-muted);
+	}
+}
+
+.leader-badge {
+	align-self: flex-start;
+	margin: 0;
+	padding: 4px 12px;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	font-weight: 600;
+
+	&--won,
+	&--winning {
+		color: var(--color-accent-dark);
+	}
+
+	&--outbid {
+		color: var(--color-error);
+	}
+}
+
+// Always in the page (it is a live region): out of the flow while empty, so it does not add a second column gap.
+.time-extended-region:empty {
+	position: absolute;
+}
+
+.time-extended {
+	display: inline-block;
+	padding: 4px 12px;
+	border-radius: var(--radius);
+	background: var(--color-accent);
+	color: #fff;
+	font-weight: 600;
+	animation: time-extended-flash 0.8s ease-in-out 3;
+}
+
+@keyframes time-extended-flash {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.time-extended {
+		animation: none;
+	}
+}
+
+.auction-info__note {
+	color: var(--color-text);
+	font-weight: 600;
+}
+
+.bid-panel,
+.seller-card {
+	padding: 16px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+}
+
+.bid-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	.button {
+		height: 40px;
+	}
+
+	p {
+		margin: 0;
+		text-align: center;
+	}
+
+	// `.form` makes the field, hint, error and button a column; the gap is tighter inside the panel.
+	&__form {
+		gap: 8px;
+
+		input:disabled {
+			opacity: 0.6;
+		}
+	}
+
+	p.bid-panel__hint {
+		text-align: left;
+		font-size: 12px;
+	}
+
+	&__status:empty {
+		display: none;
+	}
+
+	&__status,
+	&__blocked {
+		color: var(--color-text);
+		font-weight: 600;
+	}
+}
+
+.seller-card {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+
+	p {
+		margin: 2px 0 0;
+	}
+}
+
+.avatar--large {
+	width: 48px;
+	height: 48px;
+	flex: none;
+	font-size: 18px;
+}
+
+.bid-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		display: grid;
+		grid-template-columns: 1fr auto auto;
+		gap: 16px;
+		padding: 8px 0;
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	&__user,
+	&__amount {
+		color: var(--color-text);
+	}
+
+	&__amount {
+		font-weight: 600;
+	}
+
+	@include phone {
+		li {
+			grid-template-columns: 1fr auto;
+		}
+
+		&__time {
+			grid-column: 1 / -1;
+		}
+	}
+}
