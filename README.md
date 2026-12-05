@@ -6,6 +6,7 @@ A web app inspired by [Vinted](https://www.vinted.com)
 See how it works without running it locally:
 
 ▶ [Watch on YouTube]([https://www.youtube.com/watch?v=ECwOMZqGK6Y])
+https://youtu.be/ECwOMZqGK6Y
 
 > This is a personal concept project. It is not affiliated with or endorsed by Vinted.
 
