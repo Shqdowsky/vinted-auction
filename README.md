@@ -1,14 +1,13 @@
 # Vinted Auction
 
 A web app inspired by [Vinted](https://www.vinted.com)
+> This is a personal concept project. It is not affiliated with or endorsed by Vinted.
 
 ## Demo
 See how it works without running it locally:
 
 ▶ [Watch on YouTube]([https://www.youtube.com/watch?v=ECwOMZqGK6Y])
 https://youtu.be/ECwOMZqGK6Y
-
-> This is a personal concept project. It is not affiliated with or endorsed by Vinted.
 
 ## The idea
 On Vinted, items are sold at a price set by the seller. This project proposes another way to sell: **auctions**. A seller sets a starting price and an end time, buyers compete with bids, and the highest bidder wins. It suits items whose value is hard to guess, such as designer, collectible or rare pieces.
